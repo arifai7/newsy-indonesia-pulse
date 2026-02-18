@@ -74,12 +74,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
       <div className="flex-1 pb-7">
         {/* Header row */}
         <div className="flex items-center gap-2 mb-2 flex-wrap">
-          {isDigest ? (
-            <span className="flex items-center gap-1 text-primary font-mono text-sm font-semibold uppercase tracking-wider">
-              <Layers size={12} className="text-primary" />
-              {t.digest(item.source_count ?? null)}
-            </span>
-          ) : isLive ? (
+          {!isDigest && isLive ? (
             <span className="flex items-center gap-1 text-primary font-mono text-sm font-semibold uppercase tracking-wider">
               <span className="live-pulse inline-block h-2 w-2 rounded-full bg-primary"></span>
               {t.live}
