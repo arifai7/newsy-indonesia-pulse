@@ -60,7 +60,7 @@ export function Header({ newsCount, onRefresh, isFetching: externalFetching }: H
                 {t.siteTitle}
               </div>
               <div className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">
-                INDONESIA · REAL-TIME
+                {t.siteSubtitle}
               </div>
             </div>
           </div>
