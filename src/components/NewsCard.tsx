@@ -114,7 +114,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
             <div className="px-4 pt-3 pb-2 border-b border-primary/10 flex items-center gap-2">
               <Layers size={13} className="text-primary shrink-0" />
               <p className="text-xs font-mono text-primary/70 uppercase tracking-wider font-semibold">
-                {t.autoSummary(item.source)}
+                {t.autoSummary(item.source.replace(/^kilasan\s*·\s*/i, ""))}
               </p>
             </div>
           )}
