@@ -126,7 +126,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
           )}
 
           {/* Footer */}
-          <div className="px-4 pb-3 flex items-center justify-between">
+          <div className="px-4 pb-2 flex items-center justify-between">
             {isDigest ? (
               <span className="text-sm text-muted-foreground/60 font-mono">
                 {t.merged(item.source_count ?? null)}
@@ -149,7 +149,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
 
           {/* Digest caption — bottom */}
           {isDigest && (
-            <div className="px-4 pb-3 pt-0 border-t border-primary/10 flex items-center gap-1.5">
+            <div className="px-4 py-2 border-t border-primary/10 flex items-center gap-1.5">
               <Layers size={11} className="text-primary/50 shrink-0" />
               <p className="text-[11px] font-mono text-muted-foreground/50 uppercase tracking-wider">
                 {t.autoSummary(item.source.replace(/^kilasan\s*·\s*/i, ""))}
