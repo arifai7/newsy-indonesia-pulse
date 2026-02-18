@@ -23,11 +23,13 @@ export function useNews() {
   const { toast } = useToast();
 
   const fetchNews = useCallback(async () => {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data, error } = await supabase
       .from("news")
       .select("*")
+      .gte("published_at", since)
       .order("published_at", { ascending: false })
-      .limit(50);
+      .limit(300);
 
     if (error) {
       console.error("Error fetching news:", error);
