@@ -15,10 +15,10 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Target: 2 hari yang lalu (hari penuh dalam zona WIB/UTC+7)
+    // Target: kemarin (hari penuh dalam zona WIB/UTC+7)
     const targetDate = new Date();
     targetDate.setUTCHours(targetDate.getUTCHours() - 7); // shift ke WIB
-    targetDate.setDate(targetDate.getDate() - 2);
+    targetDate.setDate(targetDate.getDate() - 1);
     const dateStr = targetDate.toISOString().split("T")[0]; // YYYY-MM-DD
 
     // Cek apakah sudah ada ringkasan untuk tanggal ini
