@@ -127,11 +127,21 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
 
           {/* Footer */}
           <div className="px-4 pb-2 flex items-center justify-between">
-            {isDigest ? (
-              <span />
-            ) : (
-              <SourceTag source={item.source} url={item.original_url} />
-            )}
+            <div className="flex items-center gap-1.5">
+              {isDigest ? (
+                item.is_crypto ? (
+                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    <Bitcoin size={9} /> Kripto
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15">
+                    <TrendingUp size={9} /> Ekonomi RI
+                  </span>
+                )
+              ) : (
+                <SourceTag source={item.source} url={item.original_url} />
+              )}
+            </div>
             <div className="flex items-center gap-1">
               <button
                 onClick={handleCopy}
@@ -144,21 +154,6 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
               <ShareMenu title={item.title} url={item.original_url} />
             </div>
           </div>
-
-          {/* Digest caption — bottom */}
-          {isDigest && (
-            <div className="px-4 py-2 border-t border-primary/10 flex items-center gap-2">
-              {item.is_crypto ? (
-                <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                  <Bitcoin size={9} /> Kripto
-                </span>
-              ) : (
-                <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15">
-                  <TrendingUp size={9} /> Ekonomi RI
-                </span>
-              )}
-            </div>
-          )}
         </div>
       </div>
     </div>
