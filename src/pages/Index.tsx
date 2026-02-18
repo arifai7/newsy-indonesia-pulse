@@ -6,6 +6,7 @@ import { SearchBar } from "@/components/SearchBar";
 import { Header } from "@/components/Header";
 import { NewsFeedTabs, FeedTab } from "@/components/NewsFeedTabs";
 import { DailySummaryCard } from "@/components/DailySummaryCard";
+import { InfoTab } from "@/components/InfoTab";
 import { useDailySummaries } from "@/hooks/use-daily-summaries";
 import { Loader2, Rss, Bitcoin } from "lucide-react";
 import { useLang } from "@/contexts/LangContext";
@@ -75,10 +76,13 @@ const Index = () => {
         {/* Tabs + Search */}
         <div className="mb-5 sm:mb-6 space-y-2 sm:space-y-3">
           <NewsFeedTabs active={activeTab} onChange={setActiveTab} />
-          {activeTab !== "archive" && (
+          {activeTab !== "archive" && activeTab !== "info" && (
             <SearchBar value={search} onChange={setSearch} />
           )}
         </div>
+
+        {/* INFO TAB */}
+        {activeTab === "info" && <InfoTab />}
 
         {/* ARCHIVE TAB */}
         {activeTab === "archive" && (
