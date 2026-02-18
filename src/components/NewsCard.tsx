@@ -3,7 +3,6 @@ import { id as localeId, enUS } from "date-fns/locale";
 import { Copy, Check, Layers } from "lucide-react";
 import { useState } from "react";
 import { NewsItem } from "@/hooks/use-news";
-import { TranslatedItem } from "@/hooks/use-translations";
 import { CategoryBadge } from "./CategoryBadge";
 import { SourceTag } from "./SourceTag";
 import { ShareMenu } from "./ShareMenu";
@@ -12,16 +11,14 @@ import { useLang } from "@/contexts/LangContext";
 interface NewsCardProps {
   item: NewsItem;
   isNew?: boolean;
-  translation?: TranslatedItem;
 }
 
-export function NewsCard({ item, isNew, translation }: NewsCardProps) {
+export function NewsCard({ item, isNew }: NewsCardProps) {
   const [copied, setCopied] = useState(false);
   const { t } = useLang();
 
-  // Use translation if available, otherwise fall back to original
-  const title = translation?.title || item.title;
-  const summary = translation?.summary || item.summary;
+  const title = item.title;
+  const summary = item.summary;
 
   const publishedAt = new Date(item.published_at);
   const minutesOld = differenceInMinutes(new Date(), publishedAt);

@@ -12,7 +12,7 @@ interface HeaderProps {
 export function Header({ newsCount, onRefresh }: HeaderProps) {
   const [isFetching, setIsFetching] = useState(false);
   const { toast } = useToast();
-  const { lang, setLang, t } = useLang();
+  const { t } = useLang();
 
   const triggerFetch = async () => {
     setIsFetching(true);
@@ -71,32 +71,8 @@ export function Header({ newsCount, onRefresh }: HeaderProps) {
             </span>
           </div>
 
-          {/* RIGHT: Language toggle + Refresh */}
+          {/* RIGHT: Refresh */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Language Toggle */}
-            <div className="flex items-center rounded-md border border-border overflow-hidden">
-              <button
-                onClick={() => setLang("id")}
-                className={`px-2 py-1 text-[11px] font-bold font-mono transition-all ${
-                  lang === "id"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                }`}
-              >
-                ID
-              </button>
-              <button
-                onClick={() => setLang("en")}
-                className={`px-2 py-1 text-[11px] font-bold font-mono transition-all ${
-                  lang === "en"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                }`}
-              >
-                EN
-              </button>
-            </div>
-
             {/* Refresh button */}
             <button
               onClick={triggerFetch}
