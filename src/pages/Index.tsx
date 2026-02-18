@@ -1,25 +1,31 @@
 import { useMemo, useState } from "react";
 import { useNews } from "@/hooks/use-news";
+import { useCryptoNews } from "@/hooks/use-crypto-news";
 import { NewsCard } from "@/components/NewsCard";
 import { SearchBar } from "@/components/SearchBar";
 import { Header } from "@/components/Header";
 import { NewsFeedTabs, FeedTab } from "@/components/NewsFeedTabs";
 import { DailySummaryCard } from "@/components/DailySummaryCard";
 import { useDailySummaries } from "@/hooks/use-daily-summaries";
-import { Loader2, Rss } from "lucide-react";
+import { Loader2, Rss, Bitcoin } from "lucide-react";
 import { useLang } from "@/contexts/LangContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 const Index = () => {
   const { news, loading, refetch } = useNews();
+  const { cryptoNews, loading: cryptoLoading, refetch: refetchCrypto } = useCryptoNews();
   const { summaries, loading: archiveLoading } = useDailySummaries();
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<FeedTab>("digest");
+  const [isFetchingCrypto, setIsFetchingCrypto] = useState(false);
   const { t } = useLang();
+  const { toast } = useToast();
 
   const filteredNews = useMemo(() => {
     const base = activeTab === "digest"
-      ? news.filter((item) => item.is_digest)
-      : news.filter((item) => !item.is_digest);
+      ? news.filter((item) => item.is_digest && !item.is_crypto)
+      : news.filter((item) => !item.is_digest && !item.is_crypto);
     return base.filter((item) => {
       return (
         !search ||
@@ -30,9 +36,40 @@ const Index = () => {
     });
   }, [news, activeTab, search]);
 
+  const filteredCrypto = useMemo(() => {
+    return cryptoNews.filter((item) => {
+      return (
+        !search ||
+        item.title.toLowerCase().includes(search.toLowerCase()) ||
+        (item.summary || "").toLowerCase().includes(search.toLowerCase()) ||
+        item.source.toLowerCase().includes(search.toLowerCase())
+      );
+    });
+  }, [cryptoNews, search]);
+
+  const handleRefetchCrypto = async () => {
+    setIsFetchingCrypto(true);
+    try {
+      const { error } = await supabase.functions.invoke("fetch-crypto-news");
+      if (error) throw error;
+      await refetchCrypto();
+      toast({ title: "₿ Kripto diperbarui", description: "Berita kripto terbaru berhasil dimuat." });
+    } catch {
+      toast({ title: "Gagal memuat kripto", description: "Coba lagi beberapa saat.", variant: "destructive" });
+    } finally {
+      setIsFetchingCrypto(false);
+    }
+  };
+
+  const currentCount = activeTab === "crypto" ? filteredCrypto.length : filteredNews.length;
+
   return (
     <div className="min-h-screen bg-background">
-      <Header newsCount={filteredNews.length} onRefresh={refetch} />
+      <Header
+        newsCount={currentCount}
+        onRefresh={activeTab === "crypto" ? handleRefetchCrypto : refetch}
+        isFetching={isFetchingCrypto}
+      />
 
       <main className="max-w-2xl mx-auto px-4 py-6">
         {/* Tabs + Search */}
@@ -75,8 +112,47 @@ const Index = () => {
           </>
         )}
 
+        {/* CRYPTO TAB */}
+        {activeTab === "crypto" && (
+          <>
+            {cryptoLoading && (
+              <div className="flex flex-col items-center justify-center py-20 gap-4">
+                <Loader2 size={24} className="animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground font-mono">Memuat berita kripto...</p>
+              </div>
+            )}
+            {!cryptoLoading && filteredCrypto.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-20 gap-4">
+                <div className="p-4 rounded-full bg-muted border border-border">
+                  <Bitcoin size={24} className="text-muted-foreground" />
+                </div>
+                <div className="text-center">
+                  <p className="text-sm font-medium text-foreground">Belum ada berita kripto</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Klik tombol perbarui untuk memuat berita kripto terbaru.
+                  </p>
+                </div>
+              </div>
+            )}
+            {!cryptoLoading && filteredCrypto.length > 0 && (
+              <div className="space-y-0">
+                {filteredCrypto.map((item, index) => (
+                  <NewsCard key={item.id} item={item} isNew={index === 0} />
+                ))}
+              </div>
+            )}
+            {!cryptoLoading && filteredCrypto.length > 0 && (
+              <div className="mt-8 pt-6 border-t border-border text-center">
+                <p className="text-xs text-muted-foreground font-mono">
+                  Menampilkan {filteredCrypto.length} dari {cryptoNews.length} berita kripto · Diterjemahkan ke Bahasa Indonesia
+                </p>
+              </div>
+            )}
+          </>
+        )}
+
         {/* DIGEST & ALL TABS */}
-        {activeTab !== "archive" && (
+        {activeTab !== "archive" && activeTab !== "crypto" && (
           <>
             {loading && (
               <div className="flex flex-col items-center justify-center py-20 gap-4">
@@ -107,7 +183,7 @@ const Index = () => {
             {!loading && filteredNews.length > 0 && (
               <div className="mt-8 pt-6 border-t border-border text-center">
                 <p className="text-xs text-muted-foreground font-mono">
-                  {t.showing(filteredNews.length, news.length)}
+                  {t.showing(filteredNews.length, news.filter(n => !n.is_crypto).length)}
                 </p>
               </div>
             )}

@@ -1,6 +1,6 @@
-import { BookOpen, Layers, Archive } from "lucide-react";
+import { BookOpen, Layers, Archive, Bitcoin } from "lucide-react";
 
-export type FeedTab = "digest" | "all" | "archive";
+export type FeedTab = "digest" | "all" | "archive" | "crypto";
 
 interface NewsFeedTabsProps {
   active: FeedTab;
@@ -11,6 +11,7 @@ export function NewsFeedTabs({ active, onChange }: NewsFeedTabsProps) {
   const tabs: { id: FeedTab; label: string; icon: React.ReactNode }[] = [
     { id: "digest", label: "Rangkuman", icon: <BookOpen size={13} /> },
     { id: "all", label: "Seluruh Berita", icon: <Layers size={13} /> },
+    { id: "crypto", label: "Kripto", icon: <Bitcoin size={13} /> },
     { id: "archive", label: "Arsip", icon: <Archive size={13} /> },
   ];
 
