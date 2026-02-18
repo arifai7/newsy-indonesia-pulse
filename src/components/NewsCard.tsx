@@ -5,6 +5,7 @@ import { useState } from "react";
 import { NewsItem } from "@/hooks/use-news";
 import { CategoryBadge } from "./CategoryBadge";
 import { SourceTag } from "./SourceTag";
+import { ShareMenu } from "./ShareMenu";
 
 interface NewsCardProps {
   item: NewsItem;
@@ -151,6 +152,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                   Artikel
                 </a>
               )}
+              <ShareMenu title={item.title} url={item.original_url} />
             </div>
           </div>
         </div>
