@@ -8,8 +8,10 @@ const corsHeaders = {
 
 const RSS_FEEDS = [
   { url: "https://www.cnbcindonesia.com/rss", source: "CNBC Indonesia" },
-  { url: "https://rss.kontan.co.id/ekonomi", source: "Kontan" },
-  { url: "https://rss.bisnis.com/feed/rss2/ekonomi-bisnis.rss", source: "Bisnis.com" },
+  { url: "https://www.cnbcindonesia.com/market/rss", source: "CNBC Indonesia" },
+  { url: "https://ekonomi.bisnis.com/rss", source: "Bisnis.com" },
+  { url: "https://www.bisnis.com/rss", source: "Bisnis.com" },
+  { url: "https://katadata.co.id/rss", source: "Katadata" },
 ];
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {

@@ -5,7 +5,6 @@ import { SearchBar } from "@/components/SearchBar";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { Header } from "@/components/Header";
 import { Loader2, Rss } from "lucide-react";
-import { Toaster } from "@/components/ui/toaster";
 
 const Index = () => {
   const { news, loading, refetch } = useNews();
@@ -93,7 +92,7 @@ const Index = () => {
         )}
       </main>
 
-      <Toaster />
+      
     </div>
   );
 };
