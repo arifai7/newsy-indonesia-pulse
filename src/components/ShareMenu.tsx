@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Share2, Twitter, Linkedin, Instagram, Copy, Check, X } from "lucide-react";
+import { Share2, Twitter, Linkedin, Copy, Check, Link } from "lucide-react";
 
 interface ShareMenuProps {
   title: string;
@@ -49,11 +49,11 @@ const platforms = [
       `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`,
   },
   {
-    key: "instagram",
-    label: "Instagram (salin link)",
-    icon: Instagram,
-    color: "hover:text-pink-400",
-    getUrl: null, // Instagram tidak support share via URL, kita salin link saja
+    key: "copylink",
+    label: "Salin Link",
+    icon: Link,
+    color: "hover:text-foreground",
+    getUrl: null,
   },
 ];
 
@@ -99,15 +99,15 @@ export function ShareMenu({ title, url }: ShareMenuProps) {
         <div className="absolute bottom-full right-0 mb-2 w-48 rounded-lg border border-border bg-card shadow-lg z-30 py-1 animate-fade-in">
           {platforms.map((p) => {
             const Icon = p.icon;
-            const isInstagram = p.key === "instagram";
+            
             return (
               <button
                 key={p.key}
                 onClick={() => handlePlatform(p)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm text-muted-foreground ${p.color} hover:bg-secondary transition-all text-left`}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm text-muted-foreground ${p.color} hover:bg-secondary transition-all text-left`}
               >
                 <Icon />
-                {isInstagram && copied ? (
+                {p.key === "copylink" && copied ? (
                   <span className="flex items-center gap-1.5 text-primary">
                     <Check size={13} /> Link disalin!
                   </span>
