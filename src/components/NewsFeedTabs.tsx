@@ -10,7 +10,7 @@ interface NewsFeedTabsProps {
 export function NewsFeedTabs({ active, onChange }: NewsFeedTabsProps) {
   const tabs: { id: FeedTab; label: string; icon: React.ReactNode }[] = [
     { id: "digest", label: "Rangkuman", icon: <BookOpen size={13} /> },
-    { id: "all", label: "Seluruh Berita", icon: <Layers size={13} /> },
+    { id: "all", label: "Ekonomi RI", icon: <Layers size={13} /> },
     { id: "crypto", label: "Kripto", icon: <Bitcoin size={13} /> },
     { id: "archive", label: "Arsip", icon: <Archive size={13} /> },
   ];
