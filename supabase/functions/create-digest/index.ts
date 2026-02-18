@@ -115,6 +115,29 @@ Gunakan bahasa Indonesia profesional. Setiap poin maksimal 2 kalimat.`;
       .update({ digested_at: new Date().toISOString() })
       .in("id", articleIds);
 
+    // Kirim digest ke Telegram (fire-and-forget, tidak blokir response)
+    const timeStr = new Date().toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    });
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+    fetch(`${supabaseUrl}/functions/v1/send-to-telegram`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${supabaseAnonKey}`,
+      },
+      body: JSON.stringify({
+        title: digestTitle,
+        summary: digestSummary,
+        time: timeStr,
+      }),
+    }).catch((err) => console.error("Failed to send to Telegram:", err));
+
     return new Response(JSON.stringify({ success: true, digest_created: true, articles_grouped: articles.length }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
