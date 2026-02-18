@@ -1,6 +1,6 @@
 import { formatDistanceToNow, differenceInMinutes } from "date-fns";
 import { id as localeId, enUS } from "date-fns/locale";
-import { Copy, ExternalLink, Check, Layers } from "lucide-react";
+import { Copy, Check, Layers } from "lucide-react";
 import { useState } from "react";
 import { NewsItem } from "@/hooks/use-news";
 import { CategoryBadge } from "./CategoryBadge";
@@ -143,18 +143,6 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                 {copied ? <Check size={13} className="text-primary" /> : <Copy size={13} />}
                 {copied ? t.copied : t.copy}
               </button>
-              {!isDigest && (
-                <a
-                  href={item.original_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
-                  title={t.article}
-                >
-                  <ExternalLink size={13} />
-                  {t.article}
-                </a>
-              )}
               <ShareMenu title={item.title} url={item.original_url} />
             </div>
           </div>
