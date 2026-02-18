@@ -3,16 +3,31 @@ import { useNews } from "@/hooks/use-news";
 import { NewsCard } from "@/components/NewsCard";
 import { SearchBar } from "@/components/SearchBar";
 import { Header } from "@/components/Header";
+import { TopPicksBar } from "@/components/TopPicksBar";
 import { Loader2, Rss } from "lucide-react";
 import { useLang } from "@/contexts/LangContext";
+
+// Important categories for "Berita Penting" filter
+const TOP_CATEGORIES = ["IHSG", "Rupiah", "Regulasi", "Makro", "Global", "Komoditas"];
 
 const Index = () => {
   const { news, loading, refetch } = useNews();
   const [search, setSearch] = useState("");
+  const [topPicksActive, setTopPicksActive] = useState(false);
   const { t } = useLang();
 
-  const filteredNews = useMemo(() => {
+  const topPicksNews = useMemo(() => {
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     return news.filter((item) => {
+      const isRecent = new Date(item.published_at).getTime() >= cutoff;
+      const isImportant = TOP_CATEGORIES.includes(item.category) || item.is_digest;
+      return isRecent && isImportant;
+    });
+  }, [news]);
+
+  const filteredNews = useMemo(() => {
+    const base = topPicksActive ? topPicksNews : news;
+    return base.filter((item) => {
       return (
         !search ||
         item.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -20,17 +35,37 @@ const Index = () => {
         item.source.toLowerCase().includes(search.toLowerCase())
       );
     });
-  }, [news, search]);
+  }, [news, topPicksNews, topPicksActive, search]);
 
   return (
     <div className="min-h-screen bg-background">
       <Header newsCount={filteredNews.length} onRefresh={refetch} />
 
       <main className="max-w-2xl mx-auto px-4 py-6">
-        {/* Search */}
-        <div className="mb-8">
+        {/* Top Picks + Search */}
+        <div className="mb-6 space-y-3">
+          <TopPicksBar
+            active={topPicksActive}
+            onToggle={() => setTopPicksActive((v) => !v)}
+            count={topPicksNews.length}
+          />
           <SearchBar value={search} onChange={setSearch} />
         </div>
+
+        {/* Top Picks active banner */}
+        {topPicksActive && !loading && (
+          <div className="mb-4 px-3 py-2 rounded-lg border border-orange-500/20 bg-orange-500/5 flex items-center gap-2">
+            <span className="text-orange-400 text-xs font-mono font-semibold uppercase tracking-wider">
+              🔥 Menampilkan {filteredNews.length} berita penting 24 jam terakhir
+            </span>
+            <button
+              onClick={() => setTopPicksActive(false)}
+              className="ml-auto text-[10px] text-muted-foreground hover:text-foreground underline"
+            >
+              Lihat semua
+            </button>
+          </div>
+        )}
 
         {/* Loading state */}
         {loading && (
