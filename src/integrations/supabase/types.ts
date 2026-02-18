@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      daily_summaries: {
+        Row: {
+          article_count: number
+          created_at: string
+          digest_count: number
+          id: string
+          summary: string
+          summary_date: string
+          title: string
+          top_categories: string[] | null
+        }
+        Insert: {
+          article_count?: number
+          created_at?: string
+          digest_count?: number
+          id?: string
+          summary: string
+          summary_date: string
+          title: string
+          top_categories?: string[] | null
+        }
+        Update: {
+          article_count?: number
+          created_at?: string
+          digest_count?: number
+          id?: string
+          summary?: string
+          summary_date?: string
+          title?: string
+          top_categories?: string[] | null
+        }
+        Relationships: []
+      }
       news: {
         Row: {
           category: string
