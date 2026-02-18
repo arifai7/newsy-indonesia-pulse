@@ -14,6 +14,7 @@ export function useCryptoNews() {
       .from("news")
       .select("*")
       .eq("is_crypto", true)
+      .eq("is_digest", false)
       .gte("published_at", since)
       .order("published_at", { ascending: false })
       .limit(200);
