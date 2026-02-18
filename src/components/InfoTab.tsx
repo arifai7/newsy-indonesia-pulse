@@ -16,9 +16,7 @@ export function InfoTab() {
           </div>
         </div>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Platform agregasi berita ekonomi dan kripto Indonesia secara real-time. 
-          Berita dikumpulkan otomatis dari sumber-sumber terpercaya, diringkas oleh AI, 
-          dan diperbarui setiap menit — tanpa perlu refresh manual.
+          Platform agregasi berita ekonomi dan kripto berbahasa Indonesia secara real-time. Berita dikumpulkan otomatis dari sumber-sumber terpercaya, diringkas oleh AI, dan diperbarui setiap menit — tanpa perlu refresh manual.
         </p>
       </div>
 
