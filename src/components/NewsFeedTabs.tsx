@@ -16,12 +16,12 @@ export function NewsFeedTabs({ active, onChange }: NewsFeedTabsProps) {
   ];
 
   return (
-    <div className="flex items-center gap-1 p-1 rounded-lg bg-secondary border border-border w-fit">
+    <div className="flex items-center gap-1 p-1 rounded-lg bg-secondary border border-border w-full sm:w-fit">
       {tabs.map(tab => (
         <button
           key={tab.id}
           onClick={() => onChange(tab.id)}
-          className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-semibold transition-all duration-200 ${
+          className={`flex items-center justify-center gap-1.5 flex-1 sm:flex-none sm:px-4 px-2 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all duration-200 whitespace-nowrap ${
             active === tab.id
               ? "bg-card border border-border text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"
