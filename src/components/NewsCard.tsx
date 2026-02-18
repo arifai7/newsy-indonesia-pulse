@@ -104,18 +104,8 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
             ? "border-primary/30 bg-primary/[0.02] hover:border-primary/50"
             : "border-border hover:border-border/80"
         }`}>
-          {/* Digest header stripe */}
-          {isDigest && (
-            <div className="px-4 pt-3 pb-2 border-b border-primary/10 flex items-center gap-2">
-              <Layers size={13} className="text-primary shrink-0" />
-              <p className="text-xs font-mono text-primary/70 uppercase tracking-wider font-semibold">
-                {t.autoSummary(item.source.replace(/^kilasan\s*·\s*/i, ""))}
-              </p>
-            </div>
-          )}
-
           {/* Title */}
-          <div className={`px-4 ${isDigest ? "pt-3" : "pt-4"} pb-3`}>
+          <div className="px-4 pt-4 pb-3">
             <h2 className="text-base font-semibold leading-snug text-foreground group-hover:text-primary transition-colors">
               {title}
             </h2>
@@ -156,6 +146,16 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
               <ShareMenu title={item.title} url={item.original_url} />
             </div>
           </div>
+
+          {/* Digest caption — bottom */}
+          {isDigest && (
+            <div className="px-4 pb-3 pt-0 border-t border-primary/10 flex items-center gap-1.5">
+              <Layers size={11} className="text-primary/50 shrink-0" />
+              <p className="text-[11px] font-mono text-muted-foreground/50 uppercase tracking-wider">
+                {t.autoSummary(item.source.replace(/^kilasan\s*·\s*/i, ""))}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>
