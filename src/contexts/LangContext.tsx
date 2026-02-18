@@ -35,8 +35,8 @@ export interface Translations {
 }
 
 const id: Translations = {
-  siteTitle: "Berita Ekonomi",
-  siteSubtitle: "INDONESIA · REAL-TIME",
+  siteTitle: "Berita Ekonomi & Kripto",
+  siteSubtitle: "REAL-TIME",
   articles: "artikel",
   updateFeed: "Perbarui Feed",
   feedUpdated: "✅ Feed diperbarui",
@@ -67,8 +67,8 @@ const id: Translations = {
 };
 
 const en: Translations = {
-  siteTitle: "Economy News",
-  siteSubtitle: "INDONESIA · REAL-TIME",
+  siteTitle: "Economy & Crypto News",
+  siteSubtitle: "REAL-TIME",
   articles: "articles",
   updateFeed: "Refresh Feed",
   feedUpdated: "✅ Feed refreshed",
