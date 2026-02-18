@@ -59,6 +59,27 @@ export type Database = {
         }
         Relationships: []
       }
+      rate_limit: {
+        Row: {
+          call_count: number
+          ip_address: string
+          last_call: string
+          updated_at: string
+        }
+        Insert: {
+          call_count?: number
+          ip_address: string
+          last_call?: string
+          updated_at?: string
+        }
+        Update: {
+          call_count?: number
+          ip_address?: string
+          last_call?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

@@ -126,6 +126,36 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+    // --- Rate limiting: max 1 call per 5 minutes per IP ---
+    const clientIP = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+    const now = new Date();
+    const RATE_LIMIT_MS = 5 * 60 * 1000; // 5 minutes
+
+    const { data: limitData } = await supabase
+      .from("rate_limit")
+      .select("last_call, call_count")
+      .eq("ip_address", clientIP)
+      .single();
+
+    if (limitData) {
+      const timeSinceLastCall = now.getTime() - new Date(limitData.last_call).getTime();
+      if (timeSinceLastCall < RATE_LIMIT_MS) {
+        const retryAfter = Math.ceil((RATE_LIMIT_MS - timeSinceLastCall) / 1000);
+        return new Response(
+          JSON.stringify({ error: "Rate limit exceeded. Please try again later.", retry_after_seconds: retryAfter }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json", "Retry-After": String(retryAfter) } }
+        );
+      }
+    }
+
+    // Update rate limit record
+    await supabase.from("rate_limit").upsert({
+      ip_address: clientIP,
+      last_call: now.toISOString(),
+      call_count: (limitData?.call_count || 0) + 1,
+      updated_at: now.toISOString(),
+    });
+
     // Get existing URLs to avoid duplicates
     const { data: existingNews } = await supabase
       .from("news")
