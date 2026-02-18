@@ -1,11 +1,12 @@
 import { formatDistanceToNow, differenceInMinutes } from "date-fns";
-import { id } from "date-fns/locale";
+import { id as localeId, enUS } from "date-fns/locale";
 import { Copy, ExternalLink, Check, Layers } from "lucide-react";
 import { useState } from "react";
 import { NewsItem } from "@/hooks/use-news";
 import { CategoryBadge } from "./CategoryBadge";
 import { SourceTag } from "./SourceTag";
 import { ShareMenu } from "./ShareMenu";
+import { useLang } from "@/contexts/LangContext";
 
 interface NewsCardProps {
   item: NewsItem;
@@ -14,6 +15,7 @@ interface NewsCardProps {
 
 export function NewsCard({ item, isNew }: NewsCardProps) {
   const [copied, setCopied] = useState(false);
+  const { t } = useLang();
 
   const publishedAt = new Date(item.published_at);
   const minutesOld = differenceInMinutes(new Date(), publishedAt);
@@ -25,7 +27,8 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
     timeZone: "Asia/Jakarta",
   }) + " WIB";
 
-  const relativeTime = formatDistanceToNow(publishedAt, { addSuffix: true, locale: id });
+  const dateLocale = t.dateLocale === "en" ? enUS : localeId;
+  const relativeTime = formatDistanceToNow(publishedAt, { addSuffix: true, locale: dateLocale });
 
   const summaryLines = item.summary
     ? item.summary
@@ -71,12 +74,12 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
           {isDigest ? (
             <span className="flex items-center gap-1 text-primary font-mono text-sm font-semibold uppercase tracking-wider">
               <Layers size={12} className="text-primary" />
-              Kilasan {item.source_count || ""} Berita
+              {t.digest(item.source_count ?? null)}
             </span>
           ) : isLive ? (
             <span className="flex items-center gap-1 text-primary font-mono text-sm font-semibold uppercase tracking-wider">
               <span className="live-pulse inline-block h-2 w-2 rounded-full bg-primary"></span>
-              Live
+              {t.live}
             </span>
           ) : null}
           <span className="font-mono text-sm text-muted-foreground">{timeLabel}</span>
@@ -96,7 +99,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
             <div className="px-4 pt-3 pb-2 border-b border-primary/10 flex items-center gap-2">
               <Layers size={13} className="text-primary shrink-0" />
               <p className="text-xs font-mono text-primary/70 uppercase tracking-wider font-semibold">
-                Ringkasan otomatis · {item.source}
+                {t.autoSummary(item.source)}
               </p>
             </div>
           )}
@@ -126,7 +129,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
           <div className="px-4 pb-3 flex items-center justify-between">
             {isDigest ? (
               <span className="text-sm text-muted-foreground/60 font-mono">
-                {item.source_count} artikel digabungkan
+                {t.merged(item.source_count ?? null)}
               </span>
             ) : (
               <SourceTag source={item.source} url={item.original_url} />
@@ -135,10 +138,10 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
               <button
                 onClick={handleCopy}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
-                title="Salin ringkasan"
+                title={t.copy}
               >
                 {copied ? <Check size={13} className="text-primary" /> : <Copy size={13} />}
-                {copied ? "Disalin!" : "Salin"}
+                {copied ? t.copied : t.copy}
               </button>
               {!isDigest && (
                 <a
@@ -146,10 +149,10 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
-                  title="Buka artikel asli"
+                  title={t.article}
                 >
                   <ExternalLink size={13} />
-                  Artikel
+                  {t.article}
                 </a>
               )}
               <ShareMenu title={item.title} url={item.original_url} />

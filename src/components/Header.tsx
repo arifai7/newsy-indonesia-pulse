@@ -2,6 +2,7 @@ import { RefreshCw, Loader2, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useLang } from "@/contexts/LangContext";
 
 interface HeaderProps {
   newsCount: number;
@@ -11,6 +12,7 @@ interface HeaderProps {
 export function Header({ newsCount, onRefresh }: HeaderProps) {
   const [isFetching, setIsFetching] = useState(false);
   const { toast } = useToast();
+  const { lang, setLang, t } = useLang();
 
   const triggerFetch = async () => {
     setIsFetching(true);
@@ -18,11 +20,11 @@ export function Header({ newsCount, onRefresh }: HeaderProps) {
       const { error } = await supabase.functions.invoke("fetch-news");
       if (error) throw error;
       onRefresh();
-      toast({ title: "✅ Feed diperbarui", description: "Berita terbaru berhasil dimuat." });
+      toast({ title: t.feedUpdated, description: t.feedUpdatedDesc });
     } catch (e) {
       toast({
-        title: "Gagal memuat berita",
-        description: "Coba lagi beberapa saat.",
+        title: t.feedError,
+        description: t.feedErrorDesc,
         variant: "destructive",
       });
     } finally {
@@ -48,23 +50,50 @@ export function Header({ newsCount, onRefresh }: HeaderProps) {
               </div>
               <div>
                 <h1 className="text-base font-bold text-foreground tracking-tight leading-none">
-                  Berita Ekonomi
+                  {t.siteTitle}
                 </h1>
                 <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                  INDONESIA · REAL-TIME
+                  {t.siteSubtitle}
                 </p>
               </div>
             </div>
             <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-md bg-primary/5 border border-primary/10">
               <span className="live-pulse inline-block h-2 w-2 rounded-full bg-primary"></span>
-              <span className="font-mono text-sm text-primary font-semibold">{newsCount} artikel</span>
+              <span className="font-mono text-sm text-primary font-semibold">
+                {newsCount} {t.articles}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <span className="hidden sm:block font-mono text-sm text-muted-foreground">
               {now} WIB
             </span>
+
+            {/* Language Toggle */}
+            <div className="flex items-center rounded-md border border-border overflow-hidden">
+              <button
+                onClick={() => setLang("id")}
+                className={`px-2.5 py-1.5 text-xs font-semibold font-mono transition-all ${
+                  lang === "id"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                }`}
+              >
+                ID
+              </button>
+              <button
+                onClick={() => setLang("en")}
+                className={`px-2.5 py-1.5 text-xs font-semibold font-mono transition-all ${
+                  lang === "en"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
             <button
               onClick={triggerFetch}
               disabled={isFetching}
@@ -75,7 +104,7 @@ export function Header({ newsCount, onRefresh }: HeaderProps) {
               ) : (
                 <RefreshCw size={14} />
               )}
-              <span className="hidden sm:inline">Perbarui Feed</span>
+              <span className="hidden sm:inline">{t.updateFeed}</span>
             </button>
           </div>
         </div>
