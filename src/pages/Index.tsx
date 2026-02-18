@@ -4,10 +4,12 @@ import { NewsCard } from "@/components/NewsCard";
 import { SearchBar } from "@/components/SearchBar";
 import { Header } from "@/components/Header";
 import { Loader2, Rss } from "lucide-react";
+import { useLang } from "@/contexts/LangContext";
 
 const Index = () => {
   const { news, loading, refetch } = useNews();
   const [search, setSearch] = useState("");
+  const { t } = useLang();
 
   const filteredNews = useMemo(() => {
     return news.filter((item) => {
@@ -34,7 +36,7 @@ const Index = () => {
         {loading && (
           <div className="flex flex-col items-center justify-center py-20 gap-4">
             <Loader2 size={24} className="animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground font-mono">Memuat berita...</p>
+            <p className="text-sm text-muted-foreground font-mono">{t.loading}</p>
           </div>
         )}
 
@@ -45,9 +47,9 @@ const Index = () => {
               <Rss size={24} className="text-muted-foreground" />
             </div>
             <div className="text-center">
-              <p className="text-sm font-medium text-foreground">Tidak ada berita ditemukan</p>
+              <p className="text-sm font-medium text-foreground">{t.noNews}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                {search ? `Tidak ada hasil untuk "${search}"` : "Coba perbarui feed"}
+                {search ? t.noNewsSearch(search) : t.noNewsTip}
               </p>
             </div>
           </div>
@@ -70,7 +72,7 @@ const Index = () => {
         {!loading && filteredNews.length > 0 && (
           <div className="mt-8 pt-6 border-t border-border text-center">
             <p className="text-xs text-muted-foreground font-mono">
-              Menampilkan {filteredNews.length} dari {news.length} artikel · Diperbarui real-time
+              {t.showing(filteredNews.length, news.length)}
             </p>
           </div>
         )}
