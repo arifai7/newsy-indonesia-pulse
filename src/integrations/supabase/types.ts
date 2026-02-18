@@ -53,6 +53,7 @@ export type Database = {
           created_at: string
           digested_at: string | null
           id: string
+          is_crypto: boolean
           is_digest: boolean
           original_url: string
           published_at: string
@@ -68,6 +69,7 @@ export type Database = {
           created_at?: string
           digested_at?: string | null
           id?: string
+          is_crypto?: boolean
           is_digest?: boolean
           original_url: string
           published_at?: string
@@ -83,6 +85,7 @@ export type Database = {
           created_at?: string
           digested_at?: string | null
           id?: string
+          is_crypto?: boolean
           is_digest?: boolean
           original_url?: string
           published_at?: string

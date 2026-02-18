@@ -7,15 +7,22 @@ import { useLang } from "@/contexts/LangContext";
 interface HeaderProps {
   newsCount: number;
   onRefresh: () => void;
+  isFetching?: boolean;
 }
 
-export function Header({ newsCount, onRefresh }: HeaderProps) {
-  const [isFetching, setIsFetching] = useState(false);
+export function Header({ newsCount, onRefresh, isFetching: externalFetching }: HeaderProps) {
+  const [internalFetching, setInternalFetching] = useState(false);
+  const isFetching = externalFetching ?? internalFetching;
   const { toast } = useToast();
   const { t } = useLang();
 
   const triggerFetch = async () => {
-    setIsFetching(true);
+    // If fetching is controlled externally, just call onRefresh
+    if (externalFetching !== undefined) {
+      onRefresh();
+      return;
+    }
+    setInternalFetching(true);
     try {
       const { error } = await supabase.functions.invoke("fetch-news");
       if (error) throw error;
@@ -28,7 +35,7 @@ export function Header({ newsCount, onRefresh }: HeaderProps) {
         variant: "destructive",
       });
     } finally {
-      setIsFetching(false);
+      setInternalFetching(false);
     }
   };
 
@@ -73,7 +80,6 @@ export function Header({ newsCount, onRefresh }: HeaderProps) {
 
           {/* RIGHT: Refresh */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Refresh button */}
             <button
               onClick={triggerFetch}
               disabled={isFetching}
