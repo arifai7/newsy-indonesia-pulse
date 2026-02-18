@@ -32,13 +32,9 @@ export function TopPicksBar({ active, onToggle, count }: TopPicksBarProps) {
         )}
       </button>
 
-      {active ? (
+      {active && (
         <p className="text-xs text-muted-foreground font-mono">
           Skor AI ≥ 7/10 · 24 jam terakhir
-        </p>
-      ) : (
-        <p className="text-xs text-muted-foreground font-mono hidden sm:block">
-          Dinilai AI · skor urgensi
         </p>
       )}
     </div>
