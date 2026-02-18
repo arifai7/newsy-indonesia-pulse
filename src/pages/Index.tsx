@@ -2,48 +2,32 @@ import { useMemo, useState } from "react";
 import { useNews } from "@/hooks/use-news";
 import { NewsCard } from "@/components/NewsCard";
 import { SearchBar } from "@/components/SearchBar";
-import { CategoryFilter } from "@/components/CategoryFilter";
 import { Header } from "@/components/Header";
 import { Loader2, Rss } from "lucide-react";
 
 const Index = () => {
   const { news, loading, refetch } = useNews();
   const [search, setSearch] = useState("");
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   const filteredNews = useMemo(() => {
     return news.filter((item) => {
-      const matchesSearch =
+      return (
         !search ||
         item.title.toLowerCase().includes(search.toLowerCase()) ||
         (item.summary || "").toLowerCase().includes(search.toLowerCase()) ||
-        item.source.toLowerCase().includes(search.toLowerCase());
-      const matchesCategory = !activeCategory || item.category === activeCategory;
-      return matchesSearch && matchesCategory;
+        item.source.toLowerCase().includes(search.toLowerCase())
+      );
     });
-  }, [news, search, activeCategory]);
-
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: news.length };
-    news.forEach((item) => {
-      counts[item.category] = (counts[item.category] || 0) + 1;
-    });
-    return counts;
-  }, [news]);
+  }, [news, search]);
 
   return (
     <div className="min-h-screen bg-background">
       <Header newsCount={filteredNews.length} onRefresh={refetch} />
 
       <main className="max-w-2xl mx-auto px-4 py-6">
-        {/* Controls */}
-        <div className="space-y-3 mb-8">
+        {/* Search */}
+        <div className="mb-8">
           <SearchBar value={search} onChange={setSearch} />
-          <CategoryFilter
-            active={activeCategory}
-            onChange={setActiveCategory}
-            counts={categoryCounts}
-          />
         </div>
 
         {/* Loading state */}
@@ -91,8 +75,6 @@ const Index = () => {
           </div>
         )}
       </main>
-
-      
     </div>
   );
 };
