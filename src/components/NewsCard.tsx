@@ -1,6 +1,6 @@
 import { formatDistanceToNow, differenceInMinutes } from "date-fns";
 import { id as localeId, enUS } from "date-fns/locale";
-import { Copy, Check, Layers } from "lucide-react";
+import { Bitcoin, Copy, Check, Layers, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { NewsItem } from "@/hooks/use-news";
 import { CategoryBadge } from "./CategoryBadge";
@@ -147,10 +147,19 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
 
           {/* Digest caption — bottom */}
           {isDigest && (
-            <div className="px-4 py-2 border-t border-primary/10 flex items-center gap-1.5">
+            <div className="px-4 py-2 border-t border-primary/10 flex items-center gap-2">
+              {item.is_crypto ? (
+                <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                  <Bitcoin size={9} /> Kripto
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15">
+                  <TrendingUp size={9} /> Ekonomi RI
+                </span>
+              )}
               <Layers size={11} className="text-primary/50 shrink-0" />
-              <p className="text-[11px] font-mono text-muted-foreground/50 uppercase tracking-wider">
-                {t.autoSummary(item.source.replace(/^kilasan\s*·\s*/i, ""))}
+              <p className="text-[11px] font-mono text-muted-foreground/50 uppercase tracking-wider truncate">
+                {t.autoSummary(item.source.replace(/^kilasan\s*(kripto\s*·\s*|·\s*)/i, ""))}
               </p>
             </div>
           )}
