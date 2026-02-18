@@ -24,6 +24,7 @@ export type Database = {
           summary_date: string
           title: string
           top_categories: string[] | null
+          type: string
         }
         Insert: {
           article_count?: number
@@ -34,6 +35,7 @@ export type Database = {
           summary_date: string
           title: string
           top_categories?: string[] | null
+          type?: string
         }
         Update: {
           article_count?: number
@@ -44,6 +46,7 @@ export type Database = {
           summary_date?: string
           title?: string
           top_categories?: string[] | null
+          type?: string
         }
         Relationships: []
       }

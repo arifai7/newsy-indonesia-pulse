@@ -9,6 +9,7 @@ export interface DailySummary {
   article_count: number;
   digest_count: number;
   top_categories: string[];
+  type: string; // "economy" | "crypto"
   created_at: string;
 }
 
@@ -22,7 +23,8 @@ export function useDailySummaries() {
         .from("daily_summaries")
         .select("*")
         .order("summary_date", { ascending: false })
-        .limit(30);
+        .order("type", { ascending: true }) // economy before crypto
+        .limit(60);
 
       if (!error) setSummaries((data as DailySummary[]) || []);
       setLoading(false);

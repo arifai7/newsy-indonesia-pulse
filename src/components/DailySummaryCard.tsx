@@ -1,5 +1,5 @@
 import { DailySummary } from "@/hooks/use-daily-summaries";
-import { BookOpen, CalendarDays, FileText, Layers } from "lucide-react";
+import { Bitcoin, CalendarDays, FileText, TrendingUp } from "lucide-react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { useState } from "react";
@@ -12,18 +12,28 @@ export function DailySummaryCard({ item }: DailySummaryCardProps) {
   const [expanded, setExpanded] = useState(false);
 
   const dateLabel = format(new Date(item.summary_date), "EEEE, d MMMM yyyy", { locale: id });
+  const isCrypto = item.type === "crypto";
 
   // Split paragraphs
   const paragraphs = item.summary.split(/\n\n+/).filter(Boolean);
-  const preview = paragraphs.slice(0, 2).join("\n\n");
   const hasMore = paragraphs.length > 2;
 
   return (
     <article className="border-b border-border last:border-0 py-5">
-      {/* Date header */}
+      {/* Date + Type badge */}
       <div className="flex items-center gap-2 mb-3">
-        <CalendarDays size={13} className="text-primary/60 shrink-0" />
-        <span className="text-[11px] font-mono text-primary/70 uppercase tracking-wider">{dateLabel}</span>
+        <CalendarDays size={13} className="text-muted-foreground/50 shrink-0" />
+        <span className="text-[11px] font-mono text-muted-foreground/60 uppercase tracking-wider">{dateLabel}</span>
+        <span className={`ml-auto flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+          isCrypto
+            ? "bg-amber-500/8 text-amber-600 border-amber-500/20 dark:text-amber-400 dark:bg-amber-500/10"
+            : "bg-primary/8 text-primary/70 border-primary/15"
+        }`}>
+          {isCrypto
+            ? <><Bitcoin size={9} /> Kripto</>
+            : <><TrendingUp size={9} /> Ekonomi</>
+          }
+        </span>
       </div>
 
       {/* Title */}
@@ -48,15 +58,15 @@ export function DailySummaryCard({ item }: DailySummaryCardProps) {
       )}
 
       {/* Footer meta */}
-      <div className="mt-4 flex items-center gap-4">
+      <div className="mt-4 flex items-center gap-2 flex-wrap">
         {item.top_categories.slice(0, 3).map(cat => (
-          <span key={cat} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/8 text-primary/60 border border-primary/10">
+          <span key={cat} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
             {cat}
           </span>
         ))}
         <span className="ml-auto flex items-center gap-1 text-[10px] text-muted-foreground/50 font-mono">
           <FileText size={9} />
-          {item.article_count} berita · {item.digest_count} rangkuman
+          {item.article_count} berita{item.digest_count > 0 ? ` · ${item.digest_count} rangkuman` : ""}
         </span>
       </div>
     </article>
