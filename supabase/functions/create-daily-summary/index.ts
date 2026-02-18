@@ -230,15 +230,52 @@ JUDUL: [judul di sini]
     }
 
     // =========================================================
-    // 3. CLEANUP: Hapus berita kripto yang lebih dari 24 jam
-    //    (yang belum ter-archive karena bukan dari kemarin)
+    // 3. CLEANUP AMAN: Hapus berita kripto lama HANYA jika
+    //    sudah ada arsip untuk tanggal tersebut (zero data loss)
     // =========================================================
     const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    await supabase
+
+    // Ambil berita kripto yang sudah > 24 jam
+    const { data: oldCryptoNews } = await supabase
       .from("news")
-      .delete()
+      .select("id, published_at")
       .eq("is_crypto", true)
       .lt("created_at", cutoff24h);
+
+    if (oldCryptoNews && oldCryptoNews.length > 0) {
+      // Kelompokkan berdasarkan tanggal publish (WIB)
+      const dateGroups: Record<string, string[]> = {};
+      for (const article of oldCryptoNews) {
+        const pubDate = new Date(article.published_at);
+        // Konversi ke WIB (UTC+7)
+        pubDate.setUTCHours(pubDate.getUTCHours() + 7);
+        const artDateStr = pubDate.toISOString().split("T")[0];
+        if (!dateGroups[artDateStr]) dateGroups[artDateStr] = [];
+        dateGroups[artDateStr].push(article.id);
+      }
+
+      let cleanupDeleted = 0;
+      for (const [artDate, ids] of Object.entries(dateGroups)) {
+        // Cek apakah sudah ada arsip kripto untuk tanggal ini
+        const { data: archive } = await supabase
+          .from("daily_summaries")
+          .select("id")
+          .eq("summary_date", artDate)
+          .eq("type", "crypto")
+          .single();
+
+        if (archive) {
+          // Aman untuk dihapus — sudah ada arsipnya
+          await supabase.from("news").delete().in("id", ids);
+          cleanupDeleted += ids.length;
+        }
+        // Jika belum ada arsip, biarkan — akan diarsip saat midnight run
+      }
+
+      if (cleanupDeleted > 0) {
+        results.push({ type: "cleanup", deleted: cleanupDeleted });
+      }
+    }
 
     return new Response(JSON.stringify({ success: true, date: dateStr, results }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
