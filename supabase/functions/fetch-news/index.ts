@@ -20,6 +20,8 @@ const RSS_FEEDS = [
   // Kontan
   { url: "https://rss.kontan.co.id/news/finansial", source: "Kontan" },
   { url: "https://rss.kontan.co.id/news/investasi", source: "Kontan" },
+  // Bloomberg Technoz
+  { url: "https://www.bloombergtechnoz.com/rss", source: "Bloomberg Technoz" },
 ];
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
