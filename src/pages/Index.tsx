@@ -1,17 +1,15 @@
 import { useMemo, useState } from "react";
 import { useNews } from "@/hooks/use-news";
-import { useTranslations } from "@/hooks/use-translations";
 import { NewsCard } from "@/components/NewsCard";
 import { SearchBar } from "@/components/SearchBar";
 import { Header } from "@/components/Header";
-import { Loader2, Rss, Languages } from "lucide-react";
+import { Loader2, Rss } from "lucide-react";
 import { useLang } from "@/contexts/LangContext";
 
 const Index = () => {
   const { news, loading, refetch } = useNews();
   const [search, setSearch] = useState("");
-  const { lang, t } = useLang();
-  const { translations, translating } = useTranslations(news, lang);
+  const { t } = useLang();
 
   const filteredNews = useMemo(() => {
     return news.filter((item) => {
@@ -33,14 +31,6 @@ const Index = () => {
         <div className="mb-8">
           <SearchBar value={search} onChange={setSearch} />
         </div>
-
-        {/* Translating banner */}
-        {translating && (
-          <div className="flex items-center gap-2 mb-4 px-3 py-2 rounded-lg bg-primary/5 border border-primary/20">
-            <Languages size={14} className="text-primary animate-pulse" />
-            <p className="text-sm text-primary font-mono">Translating to English...</p>
-          </div>
-        )}
 
         {/* Loading state */}
         {loading && (
@@ -73,7 +63,6 @@ const Index = () => {
                 key={item.id}
                 item={item}
                 isNew={index === 0}
-                translation={translations.get(item.id)}
               />
             ))}
           </div>
