@@ -1,5 +1,4 @@
-import { RefreshCw, Loader2 } from "lucide-react";
-import logoIcon from "@/assets/logo-icon.png";
+import { RefreshCw, Loader2, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -46,8 +45,8 @@ export function Header({ newsCount, onRefresh }: HeaderProps) {
 
           {/* LEFT: Logo + Title */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="p-1 rounded-md bg-primary/10 border border-primary/20">
-              <img src={logoIcon} alt="Baca Ekonomi" className="w-6 h-6 object-contain" />
+            <div className="p-1.5 rounded-md bg-primary/10 border border-primary/20">
+              <TrendingUp size={16} className="text-primary" />
             </div>
             <div className="leading-tight">
               <div className="text-sm font-bold text-foreground tracking-tight whitespace-nowrap">
