@@ -84,17 +84,23 @@ serve(async (req) => {
 
         if (newItems.length === 0) continue;
 
-        // Terjemahkan judul dan deskripsi ke Bahasa Indonesia via AI
+        // Terjemahkan judul dan buat 3 bullet poin ringkasan via AI
         for (const item of newItems) {
           try {
-            const prompt = `Terjemahkan judul dan deskripsi berita kripto berikut ke Bahasa Indonesia yang natural dan profesional. Pertahankan nama koin, angka, dan istilah teknis kripto (BTC, ETH, DeFi, NFT, dll) dalam bentuk aslinya.
+            const prompt = `Kamu adalah analis kripto berbahasa Indonesia. Proses berita kripto berikut:
 
 JUDUL: ${item.title}
 DESKRIPSI: ${item.description || "(tidak ada)"}
 
-Format output HARUS PERSIS:
+Tugas kamu:
+1. Terjemahkan JUDUL ke Bahasa Indonesia yang natural dan profesional. Pertahankan nama koin, angka, dan istilah teknis kripto (BTC, ETH, DeFi, NFT, dll) dalam bentuk aslinya.
+2. Buat 3 poin ringkasan dalam Bahasa Indonesia profesional. Fokus pada: angka/data konkret, pergerakan harga, kebijakan, atau dampak pasar kripto.
+
+Format output HARUS PERSIS seperti ini (tanpa teks lain):
 JUDUL_ID: [judul dalam bahasa indonesia]
-DESKRIPSI_ID: [deskripsi dalam bahasa indonesia, maks 300 karakter]`;
+• [Poin pertama]
+• [Poin kedua]
+• [Poin ketiga]`;
 
             const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
               method: "POST",
@@ -105,7 +111,7 @@ DESKRIPSI_ID: [deskripsi dalam bahasa indonesia, maks 300 karakter]`;
               body: JSON.stringify({
                 model: "google/gemini-2.5-flash-lite",
                 messages: [{ role: "user", content: prompt }],
-                max_tokens: 400,
+                max_tokens: 500,
               }),
             });
 
@@ -118,10 +124,11 @@ DESKRIPSI_ID: [deskripsi dalam bahasa indonesia, maks 300 karakter]`;
             const aiText = aiData.choices[0].message.content.trim();
 
             const titleIdMatch = aiText.match(/JUDUL_ID:\s*(.+)/);
-            const descIdMatch = aiText.match(/DESKRIPSI_ID:\s*([\s\S]+)/);
-
             const titleId = titleIdMatch ? titleIdMatch[1].trim() : item.title;
-            const descId = descIdMatch ? descIdMatch[1].trim().slice(0, 300) : item.description;
+
+            // Extract bullet points as summary
+            const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");
+            const descId = bulletLines || item.description.slice(0, 300);
 
             const pubDate = new Date(item.pubDate);
             const publishedAt = isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString();
