@@ -13,6 +13,10 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -57,6 +61,12 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        // Financial theme tokens
+        "terminal-green": "hsl(var(--terminal-green))",
+        "live-red": "hsl(var(--live-red))",
+        "fin-amber": "hsl(var(--amber))",
+        "surface-elevated": "hsl(var(--surface-elevated))",
+        "dim": "hsl(var(--dim))",
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -65,25 +75,37 @@ export default {
       },
       keyframes: {
         "accordion-down": {
-          from: {
-            height: "0",
-          },
-          to: {
-            height: "var(--radix-accordion-content-height)",
-          },
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
         },
         "accordion-up": {
-          from: {
-            height: "var(--radix-accordion-content-height)",
-          },
-          to: {
-            height: "0",
-          },
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
+        },
+        "live-pulse": {
+          "0%, 100%": { opacity: "1", transform: "scale(1)" },
+          "50%": { opacity: "0.4", transform: "scale(0.8)" },
+        },
+        "slide-in-top": {
+          from: { opacity: "0", transform: "translateY(-24px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        "fade-in": {
+          from: { opacity: "0" },
+          to: { opacity: "1" },
+        },
+        "ticker-pulse": {
+          "0%, 100%": { boxShadow: "0 0 0 0 hsl(142 72% 50% / 0.4)" },
+          "50%": { boxShadow: "0 0 0 6px hsl(142 72% 50% / 0)" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "live-pulse": "live-pulse 2s ease-in-out infinite",
+        "slide-in-top": "slide-in-top 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards",
+        "fade-in": "fade-in 0.3s ease-out",
+        "ticker-pulse": "ticker-pulse 2s ease-in-out infinite",
       },
     },
   },
