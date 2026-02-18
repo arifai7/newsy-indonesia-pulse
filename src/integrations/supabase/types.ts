@@ -18,33 +18,42 @@ export type Database = {
         Row: {
           category: string
           created_at: string
+          digested_at: string | null
           id: string
+          is_digest: boolean
           original_url: string
           published_at: string
           raw_content: string | null
           source: string
+          source_count: number | null
           summary: string | null
           title: string
         }
         Insert: {
           category?: string
           created_at?: string
+          digested_at?: string | null
           id?: string
+          is_digest?: boolean
           original_url: string
           published_at?: string
           raw_content?: string | null
           source: string
+          source_count?: number | null
           summary?: string | null
           title: string
         }
         Update: {
           category?: string
           created_at?: string
+          digested_at?: string | null
           id?: string
+          is_digest?: boolean
           original_url?: string
           published_at?: string
           raw_content?: string | null
           source?: string
+          source_count?: number | null
           summary?: string | null
           title?: string
         }

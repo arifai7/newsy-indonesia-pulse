@@ -1,6 +1,6 @@
 import { formatDistanceToNow, differenceInMinutes } from "date-fns";
 import { id } from "date-fns/locale";
-import { Copy, ExternalLink, Check } from "lucide-react";
+import { Copy, ExternalLink, Check, Layers } from "lucide-react";
 import { useState } from "react";
 import { NewsItem } from "@/hooks/use-news";
 import { CategoryBadge } from "./CategoryBadge";
@@ -30,25 +30,28 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
     ? item.summary
         .split("\n")
         .map((l) => l.trim())
-        .filter((l) => l.startsWith("•") || l.startsWith("-") || l.length > 0)
         .filter((l) => l.length > 0)
     : [];
 
   const handleCopy = () => {
-    const text = `${item.title}\n\n${item.summary}\n\nSumber: ${item.source}\n${item.original_url}`;
+    const text = `${item.title}\n\n${item.summary}\n\nSumber: ${item.source}`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const isDigest = item.is_digest === true;
+
   return (
-    <div
-      className={`group relative flex gap-4 ${isNew ? "animate-slide-in-top" : "animate-fade-in"}`}
-    >
+    <div className={`group relative flex gap-4 ${isNew ? "animate-slide-in-top" : "animate-fade-in"}`}>
       {/* Timeline dot and line */}
       <div className="flex flex-col items-center pt-1 shrink-0">
         <div className="relative">
-          {isLive ? (
+          {isDigest ? (
+            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-primary/20 border border-primary/40 mt-[-1px]">
+              <Layers size={8} className="text-primary" />
+            </span>
+          ) : isLive ? (
             <span className="flex h-3 w-3">
               <span className="animate-ticker-pulse absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
               <span className="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
@@ -64,12 +67,17 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
       <div className="flex-1 pb-6">
         {/* Header row */}
         <div className="flex items-center gap-2 mb-2 flex-wrap">
-          {isLive && (
+          {isDigest ? (
+            <span className="flex items-center gap-1 text-primary font-mono text-xs font-semibold uppercase tracking-wider">
+              <Layers size={10} className="text-primary" />
+              Kilasan {item.source_count || ""} Berita
+            </span>
+          ) : isLive ? (
             <span className="flex items-center gap-1 text-primary font-mono text-xs font-semibold uppercase tracking-wider">
               <span className="live-pulse inline-block h-1.5 w-1.5 rounded-full bg-primary"></span>
               Live
             </span>
-          )}
+          ) : null}
           <span className="font-mono text-xs text-muted-foreground">{timeLabel}</span>
           <span className="text-muted-foreground/40 text-xs">·</span>
           <span className="text-xs text-muted-foreground/60">{relativeTime}</span>
@@ -77,9 +85,23 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
         </div>
 
         {/* Card box */}
-        <div className="rounded-lg border border-border bg-card hover:border-border/80 hover:bg-surface-elevated transition-all duration-200 overflow-hidden">
+        <div className={`rounded-lg border bg-card hover:bg-surface-elevated transition-all duration-200 overflow-hidden ${
+          isDigest
+            ? "border-primary/30 bg-primary/[0.02] hover:border-primary/50"
+            : "border-border hover:border-border/80"
+        }`}>
+          {/* Digest header stripe */}
+          {isDigest && (
+            <div className="px-4 pt-3 pb-2 border-b border-primary/10 flex items-center gap-2">
+              <Layers size={12} className="text-primary shrink-0" />
+              <p className="text-[10px] font-mono text-primary/70 uppercase tracking-wider font-semibold">
+                Ringkasan otomatis · {item.source}
+              </p>
+            </div>
+          )}
+
           {/* Title */}
-          <div className="px-4 pt-4 pb-3">
+          <div className={`px-4 ${isDigest ? "pt-3" : "pt-4"} pb-3`}>
             <h2 className="text-sm font-semibold leading-snug text-foreground group-hover:text-primary transition-colors">
               {item.title}
             </h2>
@@ -88,10 +110,10 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
           {/* Divider */}
           <div className="mx-4 border-t border-border/50"></div>
 
-          {/* AI Summary */}
+          {/* Summary bullets */}
           {summaryLines.length > 0 && (
             <div className="px-4 py-3 space-y-1.5">
-              {summaryLines.slice(0, 3).map((line, i) => (
+              {summaryLines.map((line, i) => (
                 <p key={i} className="text-xs text-muted-foreground leading-relaxed">
                   {line.startsWith("•") || line.startsWith("-") ? line : `• ${line}`}
                 </p>
@@ -101,30 +123,34 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
 
           {/* Footer */}
           <div className="px-4 pb-3 flex items-center justify-between">
-            <SourceTag source={item.source} url={item.original_url} />
+            {isDigest ? (
+              <span className="text-xs text-muted-foreground/60 font-mono">
+                {item.source_count} artikel digabungkan
+              </span>
+            ) : (
+              <SourceTag source={item.source} url={item.original_url} />
+            )}
             <div className="flex items-center gap-1">
               <button
                 onClick={handleCopy}
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
                 title="Salin ringkasan"
               >
-                {copied ? (
-                  <Check size={11} className="text-primary" />
-                ) : (
-                  <Copy size={11} />
-                )}
+                {copied ? <Check size={11} className="text-primary" /> : <Copy size={11} />}
                 {copied ? "Disalin!" : "Salin"}
               </button>
-              <a
-                href={item.original_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
-                title="Buka artikel asli"
-              >
-                <ExternalLink size={11} />
-                Artikel
-              </a>
+              {!isDigest && (
+                <a
+                  href={item.original_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
+                  title="Buka artikel asli"
+                >
+                  <ExternalLink size={11} />
+                  Artikel
+                </a>
+              )}
             </div>
           </div>
         </div>
