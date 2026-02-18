@@ -126,7 +126,7 @@ DESKRIPSI_ID: [deskripsi dalam bahasa indonesia, maks 300 karakter]`;
             const pubDate = new Date(item.pubDate);
             const publishedAt = isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString();
 
-            const { error: insertError } = await supabase.from("news").insert({
+            const { error: insertError } = await supabase.from("news").upsert({
               title: titleId,
               summary: descId,
               original_url: item.url,
@@ -136,12 +136,11 @@ DESKRIPSI_ID: [deskripsi dalam bahasa indonesia, maks 300 karakter]`;
               is_digest: false,
               is_crypto: true,
               raw_content: item.description,
-            });
+            }, { onConflict: "original_url", ignoreDuplicates: true });
 
             if (insertError) {
-              if (insertError.code === "23505") continue; // duplicate
               console.error("Insert error:", insertError);
-            } else {
+            } else if (!existingUrls.has(item.url)) {
               existingUrls.add(item.url);
               totalInserted++;
             }
