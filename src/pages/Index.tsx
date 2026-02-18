@@ -16,7 +16,9 @@ const Index = () => {
   const { t } = useLang();
 
   const filteredNews = useMemo(() => {
-    const base = activeTab === "digest" ? news.filter((item) => item.is_digest) : news;
+    const base = activeTab === "digest"
+      ? news.filter((item) => item.is_digest)
+      : news.filter((item) => !item.is_digest);
     return base.filter((item) => {
       return (
         !search ||
