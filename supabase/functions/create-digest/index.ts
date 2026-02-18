@@ -15,12 +15,13 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Ambil artikel non-digest yang belum digabungkan dalam 5 menit terakhir
+    // Ambil artikel Ekonomi RI non-digest yang belum digabungkan dalam 5 menit terakhir
     const since = new Date(Date.now() - 6 * 60 * 1000).toISOString(); // 6 menit buffer
     const { data: articles, error } = await supabase
       .from("news")
       .select("*")
       .eq("is_digest", false)
+      .eq("is_crypto", false)
       .is("digested_at", null)
       .gte("created_at", since)
       .order("created_at", { ascending: true });
