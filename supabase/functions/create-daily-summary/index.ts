@@ -15,72 +15,65 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+
     // Target: kemarin (hari penuh dalam zona WIB/UTC+7)
     const targetDate = new Date();
     targetDate.setUTCHours(targetDate.getUTCHours() - 7); // shift ke WIB
     targetDate.setDate(targetDate.getDate() - 1);
     const dateStr = targetDate.toISOString().split("T")[0]; // YYYY-MM-DD
 
-    // Cek apakah sudah ada ringkasan untuk tanggal ini
-    const { data: existing } = await supabase
-      .from("daily_summaries")
-      .select("id")
-      .eq("summary_date", dateStr)
-      .single();
-
-    if (existing) {
-      return new Response(JSON.stringify({ success: true, message: `Daily summary for ${dateStr} already exists` }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Ambil semua artikel dari tanggal tersebut
     const dayStart = `${dateStr}T00:00:00+07:00`;
     const dayEnd = `${dateStr}T23:59:59+07:00`;
-
-    const { data: articles, error } = await supabase
-      .from("news")
-      .select("*")
-      .gte("published_at", dayStart)
-      .lte("published_at", dayEnd)
-      .order("published_at", { ascending: true });
-
-    if (error) throw error;
-
-    const flashArticles = articles?.filter(a => !a.is_digest) || [];
-    const digestArticles = articles?.filter(a => a.is_digest) || [];
-
-    if (flashArticles.length === 0 && digestArticles.length === 0) {
-      return new Response(JSON.stringify({ success: true, message: `No articles found for ${dateStr}` }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Hitung kategori dominan
-    const categoryCounts: Record<string, number> = {};
-    articles?.forEach(a => { categoryCounts[a.category] = (categoryCounts[a.category] || 0) + 1; });
-    const topCategories = Object.entries(categoryCounts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([cat]) => cat);
-
-    // Susun konteks untuk AI — gunakan summary dari digest, atau judul dari flash
-    const digestContext = digestArticles.map((a, i) =>
-      `[RANGKUMAN ${i + 1}] ${a.title}\n${a.summary?.slice(0, 400) || ""}`
-    ).join("\n\n");
-
-    const flashContext = flashArticles.slice(0, 30).map((a, i) =>
-      `[BERITA ${i + 1}] ${a.source}: ${a.title}`
-    ).join("\n");
-
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
     const tanggalFormatted = new Date(dateStr).toLocaleDateString("id-ID", {
       weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta"
     });
 
-    const prompt = `Kamu adalah editor berita ekonomi Indonesia. Berikut adalah rekap seluruh berita ekonomi yang terbit pada tanggal ${tanggalFormatted}:
+    const results: Record<string, unknown>[] = [];
+
+    // =========================================================
+    // 1. RINGKASAN EKONOMI HARIAN
+    // =========================================================
+    const { data: existingEconomy } = await supabase
+      .from("daily_summaries")
+      .select("id")
+      .eq("summary_date", dateStr)
+      .eq("type", "economy")
+      .single();
+
+    if (!existingEconomy) {
+      const { data: economyArticles, error: econErr } = await supabase
+        .from("news")
+        .select("*")
+        .gte("published_at", dayStart)
+        .lte("published_at", dayEnd)
+        .eq("is_crypto", false)
+        .order("published_at", { ascending: true });
+
+      if (econErr) throw econErr;
+
+      const flashArticles = economyArticles?.filter(a => !a.is_digest) || [];
+      const digestArticles = economyArticles?.filter(a => a.is_digest) || [];
+
+      if (flashArticles.length > 0 || digestArticles.length > 0) {
+        const categoryCounts: Record<string, number> = {};
+        economyArticles?.forEach(a => { categoryCounts[a.category] = (categoryCounts[a.category] || 0) + 1; });
+        const topCategories = Object.entries(categoryCounts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5)
+          .map(([cat]) => cat);
+
+        const digestContext = digestArticles.map((a, i) =>
+          `[RANGKUMAN ${i + 1}] ${a.title}\n${a.summary?.slice(0, 400) || ""}`
+        ).join("\n\n");
+
+        const flashContext = flashArticles.slice(0, 30).map((a, i) =>
+          `[BERITA ${i + 1}] ${a.source}: ${a.title}`
+        ).join("\n");
+
+        const economyPrompt = `Kamu adalah editor berita ekonomi Indonesia. Berikut adalah rekap seluruh berita ekonomi yang terbit pada tanggal ${tanggalFormatted}:
 
 RANGKUMAN-RANGKUMAN HARIAN:
 ${digestContext || "(tidak ada)"}
@@ -103,60 +96,151 @@ JUDUL: [judul di sini]
 
 [dst...]`;
 
-    const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 1200,
-      }),
-    });
+        const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            messages: [{ role: "user", content: economyPrompt }],
+            max_tokens: 1200,
+          }),
+        });
 
-    if (!aiResponse.ok) {
-      const err = await aiResponse.text();
-      throw new Error(`AI error ${aiResponse.status}: ${err}`);
+        if (!aiResponse.ok) throw new Error(`AI error ${aiResponse.status}: ${await aiResponse.text()}`);
+
+        const aiData = await aiResponse.json();
+        const aiText = aiData.choices[0].message.content.trim();
+        const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
+        const dailyTitle = titleMatch ? titleMatch[1].trim() : `Rekap Berita Ekonomi ${tanggalFormatted}`;
+        const dailySummary = aiText.replace(/JUDUL:.*\n?/, "").trim();
+
+        const { error: insertError } = await supabase.from("daily_summaries").insert({
+          summary_date: dateStr,
+          title: dailyTitle,
+          summary: dailySummary,
+          article_count: flashArticles.length,
+          digest_count: digestArticles.length,
+          top_categories: topCategories,
+          type: "economy",
+        });
+
+        if (insertError) throw insertError;
+
+        // Hapus artikel ekonomi dari tanggal tersebut
+        const allIds = economyArticles?.map(a => a.id) || [];
+        if (allIds.length > 0) {
+          await supabase.from("news").delete().in("id", allIds);
+        }
+
+        results.push({ type: "economy", articles_archived: flashArticles.length, digests_archived: digestArticles.length });
+      } else {
+        results.push({ type: "economy", message: "No economy articles found" });
+      }
+    } else {
+      results.push({ type: "economy", message: "Already exists" });
     }
 
-    const aiData = await aiResponse.json();
-    const aiText = aiData.choices[0].message.content.trim();
+    // =========================================================
+    // 2. RINGKASAN KRIPTO HARIAN
+    // =========================================================
+    const { data: existingCrypto } = await supabase
+      .from("daily_summaries")
+      .select("id")
+      .eq("summary_date", dateStr)
+      .eq("type", "crypto")
+      .single();
 
-    const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
-    const dailyTitle = titleMatch ? titleMatch[1].trim() : `Rekap Berita Ekonomi ${tanggalFormatted}`;
-    const dailySummary = aiText.replace(/JUDUL:.*\n?/, "").trim();
-
-    // Simpan ke daily_summaries
-    const { error: insertError } = await supabase.from("daily_summaries").insert({
-      summary_date: dateStr,
-      title: dailyTitle,
-      summary: dailySummary,
-      article_count: flashArticles.length,
-      digest_count: digestArticles.length,
-      top_categories: topCategories,
-    });
-
-    if (insertError) throw insertError;
-
-    // Hapus semua artikel dari tanggal tersebut
-    const allIds = articles?.map(a => a.id) || [];
-    if (allIds.length > 0) {
-      const { error: deleteError } = await supabase
+    if (!existingCrypto) {
+      const { data: cryptoArticles, error: cryptoErr } = await supabase
         .from("news")
-        .delete()
-        .in("id", allIds);
-      if (deleteError) throw deleteError;
+        .select("*")
+        .gte("published_at", dayStart)
+        .lte("published_at", dayEnd)
+        .eq("is_crypto", true)
+        .order("published_at", { ascending: true });
+
+      if (cryptoErr) throw cryptoErr;
+
+      if (cryptoArticles && cryptoArticles.length > 0) {
+        const cryptoContext = cryptoArticles.slice(0, 40).map((a, i) =>
+          `[BERITA ${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 200) || ""}`
+        ).join("\n\n");
+
+        const cryptoPrompt = `Kamu adalah analis kripto dan blockchain. Berikut adalah rekap seluruh berita kripto yang terbit pada tanggal ${tanggalFormatted}:
+
+DAFTAR BERITA KRIPTO:
+${cryptoContext}
+
+Total: ${cryptoArticles.length} berita kripto.
+
+Tugas kamu:
+1. Buat JUDUL ringkasan harian kripto yang informatif dan padat (maks 90 karakter), tanpa tanda kutip
+2. Buat NARASI ringkasan dalam 3-5 paragraf singkat yang merangkum tema-tema utama hari ini di pasar kripto. Setiap paragraf fokus pada satu aset/tema (BTC, ETH, DeFi, regulasi, dll). Gunakan bahasa Indonesia profesional. Sertakan angka atau persentase jika tersedia.
+
+Format output HARUS PERSIS seperti ini:
+JUDUL: [judul di sini]
+[Paragraf 1]
+
+[Paragraf 2]
+
+[dst...]`;
+
+        const aiCryptoResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            messages: [{ role: "user", content: cryptoPrompt }],
+            max_tokens: 1000,
+          }),
+        });
+
+        if (!aiCryptoResponse.ok) throw new Error(`AI crypto error ${aiCryptoResponse.status}: ${await aiCryptoResponse.text()}`);
+
+        const aiCryptoData = await aiCryptoResponse.json();
+        const aiCryptoText = aiCryptoData.choices[0].message.content.trim();
+        const cryptoTitleMatch = aiCryptoText.match(/JUDUL:\s*(.+)/);
+        const cryptoTitle = cryptoTitleMatch ? cryptoTitleMatch[1].trim() : `Rekap Kripto ${tanggalFormatted}`;
+        const cryptoSummary = aiCryptoText.replace(/JUDUL:.*\n?/, "").trim();
+
+        const { error: cryptoInsertError } = await supabase.from("daily_summaries").insert({
+          summary_date: dateStr,
+          title: cryptoTitle,
+          summary: cryptoSummary,
+          article_count: cryptoArticles.length,
+          digest_count: 0,
+          top_categories: ["Kripto"],
+          type: "crypto",
+        });
+
+        if (cryptoInsertError) throw cryptoInsertError;
+
+        // Hapus artikel kripto dari tanggal tersebut
+        const cryptoIds = cryptoArticles.map(a => a.id);
+        if (cryptoIds.length > 0) {
+          await supabase.from("news").delete().in("id", cryptoIds);
+        }
+
+        results.push({ type: "crypto", articles_archived: cryptoArticles.length });
+      } else {
+        results.push({ type: "crypto", message: "No crypto articles found" });
+      }
+    } else {
+      results.push({ type: "crypto", message: "Already exists" });
     }
 
-    return new Response(JSON.stringify({
-      success: true,
-      date: dateStr,
-      articles_archived: flashArticles.length,
-      digests_archived: digestArticles.length,
-      articles_deleted: allIds.length,
-    }), {
+    // =========================================================
+    // 3. CLEANUP: Hapus berita kripto yang lebih dari 24 jam
+    //    (yang belum ter-archive karena bukan dari kemarin)
+    // =========================================================
+    const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    await supabase
+      .from("news")
+      .delete()
+      .eq("is_crypto", true)
+      .lt("created_at", cutoff24h);
+
+    return new Response(JSON.stringify({ success: true, date: dateStr, results }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
 
