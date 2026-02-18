@@ -71,9 +71,9 @@ const Index = () => {
         isFetching={isFetchingCrypto}
       />
 
-      <main className="max-w-2xl mx-auto px-4 py-6">
+      <main className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
         {/* Tabs + Search */}
-        <div className="mb-6 space-y-3">
+        <div className="mb-5 sm:mb-6 space-y-2 sm:space-y-3">
           <NewsFeedTabs active={activeTab} onChange={setActiveTab} />
           {activeTab !== "archive" && (
             <SearchBar value={search} onChange={setSearch} />
