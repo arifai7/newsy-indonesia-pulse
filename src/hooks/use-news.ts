@@ -14,6 +14,7 @@ export interface NewsItem {
   is_digest?: boolean;
   source_count?: number | null;
   digested_at?: string | null;
+  urgency_score?: number | null;
 }
 
 export function useNews() {

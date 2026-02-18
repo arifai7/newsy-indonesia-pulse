@@ -17,10 +17,7 @@ export function TopPicksBar({ active, onToggle, count }: TopPicksBarProps) {
             : "bg-secondary border-border text-muted-foreground hover:border-orange-500/40 hover:text-orange-400/80"
         }`}
       >
-        <Flame
-          size={14}
-          className={`transition-colors ${active ? "text-orange-400" : "text-muted-foreground group-hover:text-orange-400"}`}
-        />
+        <Flame size={14} className={active ? "text-orange-400" : ""} />
         <span>Berita Penting</span>
         {count > 0 && (
           <span
@@ -35,9 +32,13 @@ export function TopPicksBar({ active, onToggle, count }: TopPicksBarProps) {
         )}
       </button>
 
-      {active && (
+      {active ? (
         <p className="text-xs text-muted-foreground font-mono">
-          24 jam terakhir
+          Skor AI ≥ 7/10 · 24 jam terakhir
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground font-mono hidden sm:block">
+          Dinilai AI · skor urgensi
         </p>
       )}
     </div>

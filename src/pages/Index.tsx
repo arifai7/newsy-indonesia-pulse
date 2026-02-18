@@ -7,8 +7,8 @@ import { TopPicksBar } from "@/components/TopPicksBar";
 import { Loader2, Rss } from "lucide-react";
 import { useLang } from "@/contexts/LangContext";
 
-// Important categories for "Berita Penting" filter
-const TOP_CATEGORIES = ["IHSG", "Rupiah", "Regulasi", "Makro", "Global", "Komoditas"];
+// Important news: AI urgency score >= 7 out of 10
+const URGENCY_THRESHOLD = 7;
 
 const Index = () => {
   const { news, loading, refetch } = useNews();
@@ -20,8 +20,9 @@ const Index = () => {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     return news.filter((item) => {
       const isRecent = new Date(item.published_at).getTime() >= cutoff;
-      const isImportant = TOP_CATEGORIES.includes(item.category) || item.is_digest;
-      return isRecent && isImportant;
+      const isHighUrgency =
+        item.urgency_score != null && item.urgency_score >= URGENCY_THRESHOLD;
+      return isRecent && isHighUrgency;
     });
   }, [news]);
 
