@@ -157,10 +157,6 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                   <TrendingUp size={9} /> Ekonomi RI
                 </span>
               )}
-              <Layers size={11} className="text-primary/50 shrink-0" />
-              <p className="text-[11px] font-mono text-muted-foreground/50 uppercase tracking-wider truncate">
-                {t.autoSummary(item.source.replace(/^kilasan\s*(kripto\s*·\s*|·\s*)/i, ""))}
-              </p>
             </div>
           )}
         </div>
