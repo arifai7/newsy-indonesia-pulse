@@ -89,6 +89,18 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
           <span className="text-muted-foreground/40 text-sm">·</span>
           <span className="text-sm text-muted-foreground/60">{relativeTime}</span>
           <CategoryBadge category={item.category} />
+          {item.urgency_score != null && item.urgency_score >= 7 && (
+            <span
+              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${
+                item.urgency_score >= 9
+                  ? "bg-red-500/10 text-red-400 border-red-500/20"
+                  : "bg-orange-500/10 text-orange-400 border-orange-500/20"
+              }`}
+              title={`Skor urgensi AI: ${item.urgency_score}/10`}
+            >
+              🔥 {item.urgency_score}/10
+            </span>
+          )}
         </div>
 
         {/* Card box */}

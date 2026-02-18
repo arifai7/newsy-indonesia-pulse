@@ -28,6 +28,7 @@ export type Database = {
           source_count: number | null
           summary: string | null
           title: string
+          urgency_score: number | null
         }
         Insert: {
           category?: string
@@ -42,6 +43,7 @@ export type Database = {
           source_count?: number | null
           summary?: string | null
           title: string
+          urgency_score?: number | null
         }
         Update: {
           category?: string
@@ -56,6 +58,7 @@ export type Database = {
           source_count?: number | null
           summary?: string | null
           title?: string
+          urgency_score?: number | null
         }
         Relationships: []
       }

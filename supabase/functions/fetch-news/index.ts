@@ -45,16 +45,26 @@ function detectCategory(title: string, content: string): string {
   return "Makro";
 }
 
-async function summarizeWithAI(title: string, content: string): Promise<string> {
+async function summarizeWithAI(title: string, content: string): Promise<{ summary: string; urgency_score: number }> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-  const prompt = `Berikut adalah berita ekonomi Indonesia:
+  const prompt = `Kamu adalah analis ekonomi Indonesia. Evaluasi berita berikut:
 
 Judul: ${title}
 Konten: ${content.slice(0, 2000)}
 
-Ringkas berita ini menjadi 3 poin singkat (bullet points) dalam bahasa Indonesia profesional. Fokus pada: angka/data konkret, perubahan kebijakan, dan dampak pasar. Format output HARUS persis seperti ini (mulai langsung dari bullet):
+Tugas kamu:
+1. Beri SKOR URGENSI 1-10 berdasarkan dampak nyata pada pasar/investor/masyarakat Indonesia:
+   - 9-10: Krisis, perubahan kebijakan besar, guncangan pasar ekstrem (contoh: BI naikan suku bunga, IHSG anjlok >3%)
+   - 7-8: Berita signifikan dengan dampak jelas (contoh: data inflasi rilis, emiten besar IPO, regulasi OJK baru)
+   - 5-6: Berita relevan tapi dampak terbatas
+   - 1-4: Berita ringan, opini, atau update rutin tanpa dampak besar
+
+2. Ringkas menjadi 3 poin singkat dalam bahasa Indonesia profesional. Fokus pada: angka/data konkret, perubahan kebijakan, dampak pasar.
+
+Format output HARUS PERSIS seperti ini (tanpa teks lain):
+SKOR:[angka]
 • [Poin pertama]
 • [Poin kedua]
 • [Poin ketiga]`;
@@ -68,7 +78,7 @@ Ringkas berita ini menjadi 3 poin singkat (bullet points) dalam bahasa Indonesia
     body: JSON.stringify({
       model: "google/gemini-3-flash-preview",
       messages: [{ role: "user", content: prompt }],
-      max_tokens: 400,
+      max_tokens: 450,
     }),
   });
 
@@ -78,7 +88,18 @@ Ringkas berita ini menjadi 3 poin singkat (bullet points) dalam bahasa Indonesia
   }
 
   const data = await response.json();
-  return data.choices[0].message.content.trim();
+  const raw = data.choices[0].message.content.trim();
+
+  // Parse score from first line "SKOR:8"
+  const lines = raw.split("\n");
+  const scoreLine = lines[0] || "";
+  const scoreMatch = scoreLine.match(/SKOR[:\s]*(\d+)/i);
+  const urgency_score = scoreMatch ? Math.min(10, Math.max(1, parseInt(scoreMatch[1]))) : 5;
+
+  // Rest is the summary (bullet points)
+  const summary = lines.slice(1).join("\n").trim();
+
+  return { summary, urgency_score };
 }
 
 async function fetchAndParseRSS(feedUrl: string, source: string): Promise<Array<{title: string; link: string; description: string; pubDate: string}>> {
@@ -173,12 +194,13 @@ serve(async (req) => {
 
         try {
           const category = detectCategory(item.title, item.description);
-          const summary = await summarizeWithAI(item.title, item.description);
+          const { summary, urgency_score } = await summarizeWithAI(item.title, item.description);
           const pubDate = new Date(item.pubDate);
 
           const { error } = await supabase.from("news").insert({
             title: item.title,
             summary,
+            urgency_score,
             original_url: item.link,
             source: feed.source,
             category,
