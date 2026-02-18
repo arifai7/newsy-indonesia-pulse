@@ -24,7 +24,7 @@ const Index = () => {
 
   const filteredNews = useMemo(() => {
     const base = activeTab === "digest"
-      ? news.filter((item) => item.is_digest && !item.is_crypto)
+      ? news.filter((item) => item.is_digest) // both economy & crypto digests
       : news.filter((item) => !item.is_digest && !item.is_crypto);
     return base.filter((item) => {
       return (
