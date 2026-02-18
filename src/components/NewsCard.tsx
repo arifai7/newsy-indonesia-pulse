@@ -128,9 +128,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
           {/* Footer */}
           <div className="px-4 pb-2 flex items-center justify-between">
             {isDigest ? (
-              <span className="text-sm text-muted-foreground/60 font-mono">
-                {t.merged(item.source_count ?? null)}
-              </span>
+              <span />
             ) : (
               <SourceTag source={item.source} url={item.original_url} />
             )}
