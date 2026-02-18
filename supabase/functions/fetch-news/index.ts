@@ -7,20 +7,19 @@ const corsHeaders = {
 };
 
 const RSS_FEEDS = [
-  // CNBC Indonesia - paling produktif
+  // CNBC Indonesia
   { url: "https://www.cnbcindonesia.com/rss", source: "CNBC Indonesia" },
   { url: "https://www.cnbcindonesia.com/market/rss", source: "CNBC Indonesia" },
   // Detik Finance
   { url: "https://finance.detik.com/rss", source: "Detik Finance" },
-  // Antara Ekonomi - kantor berita resmi, RSS stabil
-  { url: "https://www.antaranews.com/rss/ekonomi", source: "Antara" },
-  // Bisnis.com - pakai feed RSS widget yang stabil
+  // Bisnis.com
   { url: "https://www.bisnis.com/rss", source: "Bisnis.com" },
   { url: "https://finansial.bisnis.com/rss", source: "Bisnis.com" },
   // Katadata
   { url: "https://katadata.co.id/rss", source: "Katadata" },
-  // Suara Bisnis
-  { url: "https://www.suara.com/rss/bisnis", source: "Suara Bisnis" },
+  // Kontan
+  { url: "https://rss.kontan.co.id/news/finansial", source: "Kontan" },
+  { url: "https://rss.kontan.co.id/news/investasi", source: "Kontan" },
 ];
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
