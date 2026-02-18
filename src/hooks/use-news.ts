@@ -11,6 +11,9 @@ export interface NewsItem {
   category: string;
   published_at: string;
   created_at: string;
+  is_digest?: boolean;
+  source_count?: number | null;
+  digested_at?: string | null;
 }
 
 export function useNews() {
