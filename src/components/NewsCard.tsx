@@ -49,6 +49,11 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
 
   const isDigest = item.is_digest === true;
 
+  // Untuk digest, share ke URL halaman web app; untuk berita biasa, share ke artikel asli
+  const shareUrl = isDigest
+    ? (typeof window !== "undefined" ? window.location.origin : "https://newsy-indonesia-pulse.lovable.app")
+    : item.original_url;
+
   return (
     <div className={`group relative flex gap-4 ${isNew ? "animate-slide-in-top" : "animate-fade-in"}`}>
       {/* Timeline dot and line */}
@@ -151,7 +156,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                 {copied ? <Check size={13} className="text-primary" /> : <Copy size={13} />}
                 {copied ? t.copied : t.copy}
               </button>
-              <ShareMenu title={item.title} url={item.original_url} />
+              <ShareMenu title={item.title} url={shareUrl} />
             </div>
           </div>
         </div>
