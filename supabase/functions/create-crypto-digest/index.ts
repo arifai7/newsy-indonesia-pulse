@@ -15,8 +15,8 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Ambil artikel kripto yang belum di-digest dalam 6 menit terakhir
-    const since = new Date(Date.now() - 6 * 60 * 1000).toISOString();
+    // Ambil artikel kripto yang belum di-digest dalam 10 menit terakhir
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const { data: articles, error } = await supabase
       .from("news")
       .select("*")
