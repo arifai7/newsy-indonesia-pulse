@@ -23,15 +23,8 @@ export function useNews() {
   const [loading, setLoading] = useState(true);
 
   const fetchNews = useCallback(async () => {
-    // Hitung awal hari ini dalam WIB (UTC+7)
-    const now = new Date();
-    const wibOffsetMs = 7 * 60 * 60 * 1000;
-    const wibNow = new Date(now.getTime() + wibOffsetMs);
-    const wibMidnight = new Date(
-      Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), wibNow.getUTCDate())
-    );
-    // Kembalikan ke UTC untuk query
-    const since = new Date(wibMidnight.getTime() - wibOffsetMs).toISOString();
+    // Ambil berita 48 jam terakhir agar tab Rangkuman & Domestik konsisten dengan Kripto & Global
+    const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
 
     const { data, error } = await supabase
       .from("news")
