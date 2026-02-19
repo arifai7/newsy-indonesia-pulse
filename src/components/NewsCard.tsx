@@ -22,16 +22,25 @@ function stripIntroSentence(text: string): string {
     .trim();
 }
 
+// Pindahkan (Sumber) agar muncul setelah titik: "Kalimat. (Sumber)" bukan "Kalimat (Sumber)."
+function fixSourcePosition(line: string): string {
+  // Cocokkan pola: ...teks (Sumber). → ...teks. (Sumber)
+  return line.replace(/\s+(\([^)]+\))\s*\.$/, '. $1').replace(/\s+(\([^)]+\))$/, ' $1');
+}
+
 function SectionLines({ text }: { text: string }) {
   const cleaned = stripIntroSentence(text);
   const lines = cleaned.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
   return (
     <div className="space-y-1.5">
-      {lines.map((line, i) => (
-        <p key={i} className="text-sm text-muted-foreground leading-relaxed">
-          {line.startsWith("•") || line.startsWith("-") ? line : `• ${line}`}
-        </p>
-      ))}
+      {lines.map((line, i) => {
+        const fixed = fixSourcePosition(line);
+        return (
+          <p key={i} className="text-sm text-muted-foreground leading-relaxed">
+            {fixed.startsWith("•") || fixed.startsWith("-") ? fixed : `• ${fixed}`}
+          </p>
+        );
+      })}
     </div>
   );
 }
