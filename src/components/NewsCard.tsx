@@ -22,10 +22,16 @@ function stripIntroSentence(text: string): string {
     .trim();
 }
 
-// Pindahkan (Sumber) agar muncul setelah titik: "Kalimat. (Sumber)" bukan "Kalimat (Sumber)."
+// Gabungkan sumber ganda dan pindahkan ke posisi setelah titik
 function fixSourcePosition(line: string): string {
-  // Cocokkan pola: ...teks (Sumber). → ...teks. (Sumber)
-  return line.replace(/\s+(\([^)]+\))\s*\.$/, '. $1').replace(/\s+(\([^)]+\))$/, ' $1');
+  let result = line;
+  // Gabungkan "(Sumber1), (Sumber2)" → "(Sumber1, Sumber2)"
+  while (/\(([^)]+)\),\s*\(([^)]+)\)/.test(result)) {
+    result = result.replace(/\(([^)]+)\),\s*\(([^)]+)\)/g, '($1, $2)');
+  }
+  // Pindahkan (Sumber) setelah titik jika sebelumnya masuk dalam kalimat
+  result = result.replace(/\s+(\([^)]+\))\s*\.$/, '. $1').replace(/\s+(\([^)]+\))$/, ' $1');
+  return result;
 }
 
 function SectionLines({ text }: { text: string }) {
