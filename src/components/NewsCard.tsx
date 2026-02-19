@@ -49,9 +49,9 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
 
   const isDigest = item.is_digest === true;
 
-  // Untuk digest, share ke URL halaman web app; untuk berita biasa, share ke artikel asli
+  // Untuk digest, share ke URL halaman detail rangkuman; untuk berita biasa, share ke artikel asli
   const shareUrl = isDigest
-    ? (typeof window !== "undefined" ? window.location.origin : "https://newsy-indonesia-pulse.lovable.app")
+    ? `https://bacaekonomi.com/rangkuman/${item.id}`
     : item.original_url;
 
   return (
