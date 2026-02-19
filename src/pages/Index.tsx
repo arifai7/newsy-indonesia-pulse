@@ -274,7 +274,9 @@ const Index = () => {
             {!loading && filteredNews.length > 0 && (
               <div className="mt-8 pt-6 border-t border-border text-center">
                 <p className="text-xs text-muted-foreground font-mono">
-                  {t.showing(filteredNews.length, news.filter(n => !n.is_crypto && !(n as unknown as Record<string, unknown>).is_global).length)}
+                  {activeTab === "digest"
+                    ? `Menampilkan ${filteredNews.length} dari ${news.filter(n => n.is_digest).length} rangkuman`
+                    : `Menampilkan ${filteredNews.length} dari ${news.filter(n => !n.is_digest && !n.is_crypto && !(n as unknown as Record<string, unknown>).is_global).length} berita Domestik`}
                 </p>
               </div>
             )}
