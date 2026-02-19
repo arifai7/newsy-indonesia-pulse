@@ -52,9 +52,7 @@ export function Header({ newsCount, onRefresh, isFetching: externalFetching }: H
 
           {/* LEFT: Logo + Title */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="p-1.5 rounded-md bg-primary/10 border border-primary/20">
-              <TrendingUp size={16} className="text-primary" />
-            </div>
+            <TrendingUp size={18} className="text-primary" />
             <div className="leading-tight">
               <div className="text-sm font-bold text-foreground tracking-tight whitespace-nowrap">
                 {t.siteTitle}
@@ -83,12 +81,12 @@ export function Header({ newsCount, onRefresh, isFetching: externalFetching }: H
             <button
               onClick={triggerFetch}
               disabled={isFetching}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-secondary border border-border text-xs text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all disabled:opacity-50 whitespace-nowrap"
+              className="flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-md bg-secondary border border-border text-xs text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all disabled:opacity-50 whitespace-nowrap"
             >
               {isFetching ? (
-                <Loader2 size={12} className="animate-spin" />
+                <Loader2 size={14} className="animate-spin sm:size-3" />
               ) : (
-                <RefreshCw size={12} />
+                <RefreshCw size={14} className="sm:size-3" />
               )}
               <span className="hidden sm:inline">{t.updateFeed}</span>
             </button>

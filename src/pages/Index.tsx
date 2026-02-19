@@ -196,7 +196,7 @@ const Index = () => {
             {!cryptoLoading && filteredCrypto.length > 0 && (
               <div className="mt-8 pt-6 border-t border-border text-center">
                 <p className="text-xs text-muted-foreground font-mono">
-                  Menampilkan {filteredCrypto.length} dari {cryptoNews.length} berita kripto · Diterjemahkan ke Bahasa Indonesia
+                  Menampilkan {filteredCrypto.length} berita kripto · Diterjemahkan ke Bahasa Indonesia
                 </p>
               </div>
             )}
@@ -235,7 +235,7 @@ const Index = () => {
             {!globalLoading && filteredGlobal.length > 0 && (
               <div className="mt-8 pt-6 border-t border-border text-center">
                 <p className="text-xs text-muted-foreground font-mono">
-                  Menampilkan {filteredGlobal.length} dari {globalNews.length} berita global · Diterjemahkan ke Bahasa Indonesia
+                  Menampilkan {filteredGlobal.length} berita global · Diterjemahkan ke Bahasa Indonesia
                 </p>
               </div>
             )}
@@ -275,8 +275,8 @@ const Index = () => {
               <div className="mt-8 pt-6 border-t border-border text-center">
                 <p className="text-xs text-muted-foreground font-mono">
                   {activeTab === "digest"
-                    ? `Menampilkan ${filteredNews.length} dari ${news.filter(n => n.is_digest).length} rangkuman`
-                    : `Menampilkan ${filteredNews.length} dari ${news.filter(n => !n.is_digest && !n.is_crypto && !(n as unknown as Record<string, unknown>).is_global).length} berita Domestik`}
+                    ? `Menampilkan ${filteredNews.length} rangkuman`
+                    : `Menampilkan ${filteredNews.length} berita domestik`}
                 </p>
               </div>
             )}
