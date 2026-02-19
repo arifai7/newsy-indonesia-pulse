@@ -41,7 +41,7 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    const prompt = `Kamu adalah analis kripto. Berikut adalah ${articles.length} berita kripto yang terbit dalam 5 menit terakhir dari berbagai sumber internasional (sudah diterjemahkan ke Bahasa Indonesia):
+    const prompt = `Kamu adalah analis kripto. Berikut adalah ${articles.length} berita kripto yang terbit dalam 10 menit terakhir dari berbagai sumber internasional (sudah diterjemahkan ke Bahasa Indonesia):
 
 ${articlesContext}
 
@@ -49,13 +49,13 @@ Buat ringkasan "Kilasan Kripto 5 Menit" yang menggabungkan semua berita ini menj
 1. Judul ringkas yang mencerminkan isi keseluruhan (maks 80 karakter), tanpa tanda kutip
 2. Poin-poin ringkasan (satu poin per berita, fokus pada pergerakan harga, regulasi, dan dampak pasar kripto)
 
-Format output HARUS PERSIS seperti ini:
+Format output HARUS PERSIS seperti ini (langsung judul lalu poin-poin, tanpa kalimat pengantar apapun):
 JUDUL: [judul ringkasan di sini]
-• [Poin dari berita 1 dengan sumber: (Nama Sumber)]
-• [Poin dari berita 2 dengan sumber: (Nama Sumber)]
+• [Poin berita ringkas (Nama Sumber)]
+• [Poin dari berita 2 dengan nama sumber (Nama Sumber)]
 • [dst...]
 
-Gunakan bahasa Indonesia profesional. Pertahankan nama koin dan istilah teknis (BTC, ETH, DeFi, dll). Setiap poin maksimal 2 kalimat.`;
+Tulis nama sumber dalam tanda kurung di akhir setiap poin, contoh: (CoinDesk), (CoinTelegraph), (Decrypt). Gunakan bahasa Indonesia profesional. Pertahankan nama koin dan istilah teknis (BTC, ETH, DeFi, dll). Setiap poin maksimal 2 kalimat. Tidak perlu kata "sumber" sebelum nama sumber.`;
 
     const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",

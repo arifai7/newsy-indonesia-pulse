@@ -13,8 +13,18 @@ interface NewsCardProps {
   isNew?: boolean;
 }
 
+// Strip kalimat pengantar yang redundan dari AI output
+function stripIntroSentence(text: string): string {
+  return text
+    .replace(/^Berikut (adalah |ini |)ringkasan[^:\n]*[:\n]+/i, "")
+    .replace(/^Berikut [^:\n]*berita[^:\n]*[:\n]+/i, "")
+    .replace(/^(Berikut|Ini|Di bawah ini)[^•\n]*?\n/i, "")
+    .trim();
+}
+
 function SectionLines({ text }: { text: string }) {
-  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+  const cleaned = stripIntroSentence(text);
+  const lines = cleaned.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
   return (
     <div className="space-y-1.5">
       {lines.map((line, i) => (
@@ -120,8 +130,8 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
             <span
               className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${
                 item.urgency_score >= 9
-                  ? "bg-red-500/10 text-red-400 border-red-500/20"
-                  : "bg-orange-500/10 text-orange-400 border-orange-500/20"
+                  ? "bg-destructive/10 text-destructive border-destructive/20"
+                  : "bg-primary/10 text-primary/70 border-primary/20"
               }`}
               title={`Skor urgensi AI: ${item.urgency_score}/10`}
             >
@@ -188,7 +198,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
             <div className="flex items-center gap-1.5">
               {isDigest ? (
                 item.is_crypto ? (
-                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/10 text-primary/70 border border-primary/20">
                     <Bitcoin size={9} /> Kripto
                   </span>
                 ) : parsedSections ? (
@@ -199,13 +209,13 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                       </span>
                     )}
                     {parsedSections.global && (
-                      <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                      <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
                         <Globe size={9} /> Global
                       </span>
                     )}
                   </div>
                 ) : isGlobal ? (
-                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
                     <Globe size={9} /> Global
                   </span>
                 ) : (
