@@ -85,27 +85,40 @@ export default function DigestDetail() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Parse sections — hanya "combined" jika KEDUA Domestik & Global ada isinya
+  // Parse sections
   const parsedSections = (() => {
     if (!item?.summary) return null;
     const summary = item.summary;
     const hasDomesticMarker = summary.includes("__DOMESTIK__");
     const hasGlobalMarker = summary.includes("__GLOBAL__");
-    if (!hasDomesticMarker || !hasGlobalMarker) return null; // butuh keduanya
 
-    const domesticMatch = summary.match(/__DOMESTIK__\n([\s\S]*?)(?=__GLOBAL__|$)/);
-    const globalMatch = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
+    // Kombinasi Domestik + Global
+    if (hasDomesticMarker && hasGlobalMarker) {
+      const domesticMatch = summary.match(/__DOMESTIK__\n([\s\S]*?)(?=__GLOBAL__|$)/);
+      const globalMatch = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
+      const domestic = domesticMatch ? domesticMatch[1].trim() : null;
+      const global = globalMatch ? globalMatch[1].trim() : null;
+      if (domestic && global) return { domestic, global };
+    }
 
-    const domestic = domesticMatch ? domesticMatch[1].trim() : null;
-    const global = globalMatch ? globalMatch[1].trim() : null;
+    // Hanya Domestik
+    if (hasDomesticMarker && !hasGlobalMarker) {
+      const match = summary.match(/__DOMESTIK__\n([\s\S]*?)$/);
+      const content = match ? match[1].trim() : null;
+      if (content) return { domestic: content, global: null };
+    }
 
-    // Hanya kembalikan jika keduanya benar-benar ada isinya
-    if (!domestic || !global) return null;
+    // Hanya Global
+    if (hasGlobalMarker && !hasDomesticMarker) {
+      const match = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
+      const content = match ? match[1].trim() : null;
+      if (content) return { domestic: null, global: content };
+    }
 
-    return { domestic, global };
+    return null;
   })();
 
-  // Fallback: plain lines jika tidak ada section markers
+  // Fallback: plain lines jika tidak ada section markers sama sekali
   const summaryLines = item?.summary && !parsedSections
     ? item.summary.split("\n").map((l) => l.trim()).filter((l) => l.length > 0)
     : [];
@@ -169,6 +182,7 @@ export default function DigestDetail() {
                   <Bitcoin size={10} /> Kripto
                 </span>
               ) : parsedSections ? (
+                // Tag berdasarkan konten aktual yang berhasil di-parse
                 <div className="flex items-center gap-1.5">
                   {parsedSections.domestic && (
                     <span className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded-full bg-primary/8 text-primary/70 border border-primary/20">
@@ -182,6 +196,7 @@ export default function DigestDetail() {
                   )}
                 </div>
               ) : (
+                // Fallback: summary tanpa marker → gunakan is_global dari DB
                 <span className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded-full bg-primary/8 text-primary/70 border border-primary/20">
                   <TrendingUp size={10} /> Ekonomi RI
                 </span>
@@ -203,11 +218,12 @@ export default function DigestDetail() {
             {/* Divider */}
             <div className="border-t border-border mb-6" />
 
-            {/* Summary: combined digest with Domestik + Global sections */}
+            {/* Summary */}
             {parsedSections ? (
               <div className="space-y-6 mb-8">
                 {parsedSections.domestic && (
                   <div>
+                    {/* Label hanya muncul saat KEDUA seksi ada */}
                     {parsedSections.domestic && parsedSections.global && (
                       <div className="flex items-center gap-1.5 mb-3">
                         <span className="text-[12px] font-mono font-semibold text-foreground/70 flex items-center gap-1.5">
@@ -223,6 +239,7 @@ export default function DigestDetail() {
                 )}
                 {parsedSections.global && (
                   <div>
+                    {/* Label hanya muncul saat KEDUA seksi ada */}
                     {parsedSections.domestic && parsedSections.global && (
                       <div className="flex items-center gap-1.5 mb-3">
                         <span className="text-[12px] font-mono font-semibold text-foreground/70 flex items-center gap-1.5">
