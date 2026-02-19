@@ -194,8 +194,18 @@ serve(async (req) => {
 
         try {
           const category = detectCategory(item.title, item.description);
-          const { summary, urgency_score } = await summarizeWithAI(item.title, item.description);
           const pubDate = new Date(item.pubDate);
+
+          // Try AI summarization, but fallback gracefully if it fails
+          let summary: string | null = null;
+          let urgency_score: number | null = null;
+          try {
+            const aiResult = await summarizeWithAI(item.title, item.description);
+            summary = aiResult.summary;
+            urgency_score = aiResult.urgency_score;
+          } catch (aiErr) {
+            console.warn(`AI summarization failed for "${item.title}", inserting without summary:`, aiErr);
+          }
 
           const { error } = await supabase.from("news").insert({
             title: item.title,

@@ -14,8 +14,9 @@ export function DailySummaryCard({ item }: DailySummaryCardProps) {
   const dateLabel = format(new Date(item.summary_date), "EEEE, d MMMM yyyy", { locale: id });
   const isCrypto = item.type === "crypto";
 
-  // Split paragraphs
-  const paragraphs = item.summary.split(/\n\n+/).filter(Boolean);
+  // Split paragraphs — treat double newline as paragraph break
+  // Single newlines within a paragraph are preserved via whitespace-pre-line
+  const paragraphs = item.summary.split(/\n\n+/).map(p => p.trim()).filter(Boolean);
   const hasMore = paragraphs.length > 2;
 
   return (
@@ -42,9 +43,9 @@ export function DailySummaryCard({ item }: DailySummaryCardProps) {
       </h2>
 
       {/* Summary paragraphs */}
-      <div className="text-sm text-muted-foreground leading-relaxed space-y-2">
+      <div className="text-sm text-muted-foreground leading-relaxed space-y-3">
         {(expanded ? paragraphs : paragraphs.slice(0, 2)).map((para, i) => (
-          <p key={i}>{para}</p>
+          <p key={i} className="whitespace-pre-line">{para}</p>
         ))}
       </div>
 
