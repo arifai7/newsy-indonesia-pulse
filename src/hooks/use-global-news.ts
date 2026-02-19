@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 import { NewsItem } from "./use-news";
 
 export function useGlobalNews() {
   const [globalNews, setGlobalNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const { toast } = useToast();
 
   const fetchGlobalNews = useCallback(async () => {
     const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
@@ -30,6 +28,7 @@ export function useGlobalNews() {
   useEffect(() => {
     fetchGlobalNews();
 
+    // Realtime subscription — tanpa notifikasi toast
     const channel = supabase
       .channel("global-news-realtime")
       .on(
@@ -39,11 +38,6 @@ export function useGlobalNews() {
           const newItem = payload.new as Record<string, unknown>;
           if (newItem.is_global && !newItem.is_digest) {
             setGlobalNews((prev) => [newItem as unknown as NewsItem, ...prev]);
-            toast({
-              title: "🌐 Berita Global Baru",
-              description: (newItem.title as string).slice(0, 60) + "...",
-              duration: 4000,
-            });
           }
         }
       )
@@ -52,7 +46,7 @@ export function useGlobalNews() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchGlobalNews, toast]);
+  }, [fetchGlobalNews]);
 
   return { globalNews, loading, refetch: fetchGlobalNews };
 }

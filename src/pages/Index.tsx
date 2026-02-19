@@ -20,6 +20,11 @@ const Index = () => {
   const { summaries, loading: archiveLoading } = useDailySummaries();
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<FeedTab>("digest");
+
+  const handleTabChange = (tab: FeedTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const [isFetchingCrypto, setIsFetchingCrypto] = useState(false);
   const [isFetchingGlobal, setIsFetchingGlobal] = useState(false);
   const { t } = useLang();
@@ -115,7 +120,7 @@ const Index = () => {
       {/* Sticky tabs + search bar */}
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm border-b border-border/40 pb-2 pt-2 px-3 sm:px-4">
         <div className="max-w-2xl mx-auto space-y-2 sm:space-y-3">
-          <NewsFeedTabs active={activeTab} onChange={setActiveTab} />
+          <NewsFeedTabs active={activeTab} onChange={handleTabChange} />
           {activeTab !== "archive" && activeTab !== "info" && (
             <SearchBar value={search} onChange={setSearch} />
           )}

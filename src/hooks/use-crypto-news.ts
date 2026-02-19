@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 import { NewsItem } from "./use-news";
 
 export function useCryptoNews() {
   const [cryptoNews, setCryptoNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const { toast } = useToast();
 
   const fetchCryptoNews = useCallback(async () => {
     const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
@@ -30,6 +28,7 @@ export function useCryptoNews() {
   useEffect(() => {
     fetchCryptoNews();
 
+    // Realtime subscription — tanpa notifikasi toast
     const channel = supabase
       .channel("crypto-news-realtime")
       .on(
@@ -38,11 +37,6 @@ export function useCryptoNews() {
         (payload) => {
           const newItem = payload.new as NewsItem;
           setCryptoNews((prev) => [newItem, ...prev]);
-          toast({
-            title: "₿ Berita Kripto Baru",
-            description: newItem.title.slice(0, 60) + "...",
-            duration: 4000,
-          });
         }
       )
       .subscribe();
@@ -50,7 +44,7 @@ export function useCryptoNews() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchCryptoNews, toast]);
+  }, [fetchCryptoNews]);
 
   return { cryptoNews, loading, refetch: fetchCryptoNews };
 }

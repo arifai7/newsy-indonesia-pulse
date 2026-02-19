@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 
 export interface NewsItem {
   id: string;
@@ -22,7 +21,6 @@ export interface NewsItem {
 export function useNews() {
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const { toast } = useToast();
 
   const fetchNews = useCallback(async () => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -44,7 +42,7 @@ export function useNews() {
   useEffect(() => {
     fetchNews();
 
-    // Realtime subscription
+    // Realtime subscription — tanpa notifikasi toast
     const channel = supabase
       .channel("news-realtime")
       .on(
@@ -53,11 +51,6 @@ export function useNews() {
         (payload) => {
           const newItem = payload.new as NewsItem;
           setNews((prev) => [newItem, ...prev]);
-          toast({
-            title: "🔴 Berita Baru Masuk",
-            description: newItem.title.slice(0, 60) + "...",
-            duration: 4000,
-          });
         }
       )
       .subscribe();
@@ -65,7 +58,7 @@ export function useNews() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchNews, toast]);
+  }, [fetchNews]);
 
   return { news, loading, refetch: fetchNews };
 }
