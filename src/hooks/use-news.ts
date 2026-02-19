@@ -13,6 +13,7 @@ export interface NewsItem {
   created_at: string;
   is_digest?: boolean;
   is_crypto?: boolean;
+  is_global?: boolean;
   source_count?: number | null;
   digested_at?: string | null;
   urgency_score?: number | null;

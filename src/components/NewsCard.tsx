@@ -1,6 +1,6 @@
 import { formatDistanceToNow, differenceInMinutes } from "date-fns";
 import { id as localeId, enUS } from "date-fns/locale";
-import { Bitcoin, Copy, Check, Layers, TrendingUp } from "lucide-react";
+import { Bitcoin, Copy, Check, Layers, TrendingUp, Globe } from "lucide-react";
 import { useState } from "react";
 import { NewsItem } from "@/hooks/use-news";
 import { CategoryBadge } from "./CategoryBadge";
@@ -11,6 +11,19 @@ import { useLang } from "@/contexts/LangContext";
 interface NewsCardProps {
   item: NewsItem;
   isNew?: boolean;
+}
+
+function SectionLines({ text }: { text: string }) {
+  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+  return (
+    <div className="space-y-1.5">
+      {lines.map((line, i) => (
+        <p key={i} className="text-sm text-muted-foreground leading-relaxed">
+          {line.startsWith("•") || line.startsWith("-") ? line : `• ${line}`}
+        </p>
+      ))}
+    </div>
+  );
 }
 
 export function NewsCard({ item, isNew }: NewsCardProps) {
@@ -33,11 +46,27 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
   const dateLocale = t.dateLocale === "en" ? enUS : localeId;
   const relativeTime = formatDistanceToNow(publishedAt, { addSuffix: true, locale: dateLocale });
 
-  const summaryLines = summary
-    ? summary
-        .split("\n")
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0)
+  const isDigest = item.is_digest === true;
+  const isGlobal = (item as unknown as Record<string, unknown>).is_global === true;
+
+  // Parse summary sections for combined digest (Domestik + Global)
+  const parsedSections = (() => {
+    if (!isDigest || !summary) return null;
+    const hasDomesticMarker = summary.includes("__DOMESTIK__");
+    const hasGlobalMarker = summary.includes("__GLOBAL__");
+    if (!hasDomesticMarker && !hasGlobalMarker) return null;
+
+    const domesticMatch = summary.match(/__DOMESTIK__\n([\s\S]*?)(?=__GLOBAL__|$)/);
+    const globalMatch = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
+
+    return {
+      domestic: domesticMatch ? domesticMatch[1].trim() : null,
+      global: globalMatch ? globalMatch[1].trim() : null,
+    };
+  })();
+
+  const summaryLines = summary && !parsedSections
+    ? summary.split("\n").map((l) => l.trim()).filter((l) => l.length > 0)
     : [];
 
   const handleCopy = () => {
@@ -46,8 +75,6 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-
-  const isDigest = item.is_digest === true;
 
   // Untuk digest, share ke URL halaman detail rangkuman; untuk berita biasa, share ke artikel asli
   const shareUrl = isDigest
@@ -119,8 +146,34 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
           {/* Divider */}
           <div className="mx-4 border-t border-border/50"></div>
 
-          {/* Summary bullets */}
-          {summaryLines.length > 0 && (
+          {/* Summary: combined digest with Domestik + Global sections */}
+          {parsedSections ? (
+            <div className="px-4 py-3 space-y-4">
+              {parsedSections.domestic && (
+                <div>
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <span className="text-[11px] font-mono font-semibold text-foreground/70 flex items-center gap-1">
+                      🇮🇩 Intisari Domestik
+                    </span>
+                  </div>
+                  <SectionLines text={parsedSections.domestic} />
+                </div>
+              )}
+              {parsedSections.domestic && parsedSections.global && (
+                <div className="border-t border-border/40" />
+              )}
+              {parsedSections.global && (
+                <div>
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <span className="text-[11px] font-mono font-semibold text-foreground/70 flex items-center gap-1">
+                      🌐 Intisari Global
+                    </span>
+                  </div>
+                  <SectionLines text={parsedSections.global} />
+                </div>
+              )}
+            </div>
+          ) : summaryLines.length > 0 ? (
             <div className="px-4 py-3 space-y-2">
               {summaryLines.map((line, i) => (
                 <p key={i} className="text-sm text-muted-foreground leading-relaxed">
@@ -128,7 +181,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                 </p>
               ))}
             </div>
-          )}
+          ) : null}
 
           {/* Footer */}
           <div className="px-4 pb-2 flex items-center justify-between">
@@ -138,9 +191,26 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                   <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                     <Bitcoin size={9} /> Kripto
                   </span>
+                ) : parsedSections ? (
+                  <div className="flex items-center gap-1">
+                    {parsedSections.domestic && (
+                      <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15">
+                        <TrendingUp size={9} /> Domestik
+                      </span>
+                    )}
+                    {parsedSections.global && (
+                      <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                        <Globe size={9} /> Global
+                      </span>
+                    )}
+                  </div>
+                ) : isGlobal ? (
+                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                    <Globe size={9} /> Global
+                  </span>
                 ) : (
                   <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15">
-                    <TrendingUp size={9} /> Ekonomi RI
+                    <TrendingUp size={9} /> Domestik
                   </span>
                 )
               ) : (

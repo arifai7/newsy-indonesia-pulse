@@ -58,6 +58,7 @@ export type Database = {
           id: string
           is_crypto: boolean
           is_digest: boolean
+          is_global: boolean
           original_url: string
           published_at: string
           raw_content: string | null
@@ -74,6 +75,7 @@ export type Database = {
           id?: string
           is_crypto?: boolean
           is_digest?: boolean
+          is_global?: boolean
           original_url: string
           published_at?: string
           raw_content?: string | null
@@ -90,6 +92,7 @@ export type Database = {
           id?: string
           is_crypto?: boolean
           is_digest?: boolean
+          is_global?: boolean
           original_url?: string
           published_at?: string
           raw_content?: string | null
