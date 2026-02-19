@@ -74,25 +74,39 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
   const isDigest = item.is_digest === true;
   const isGlobal = (item as unknown as Record<string, unknown>).is_global === true;
 
-  // Parse summary sections — hanya "combined" jika KEDUA Domestik & Global ada isinya
+  // Parse summary sections
   const parsedSections = (() => {
     if (!isDigest || !summary) return null;
     const hasDomesticMarker = summary.includes("__DOMESTIK__");
     const hasGlobalMarker = summary.includes("__GLOBAL__");
-    if (!hasDomesticMarker || !hasGlobalMarker) return null; // butuh keduanya
 
-    const domesticMatch = summary.match(/__DOMESTIK__\n([\s\S]*?)(?=__GLOBAL__|$)/);
-    const globalMatch = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
+    // Kombinasi Domestik + Global
+    if (hasDomesticMarker && hasGlobalMarker) {
+      const domesticMatch = summary.match(/__DOMESTIK__\n([\s\S]*?)(?=__GLOBAL__|$)/);
+      const globalMatch = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
+      const domestic = domesticMatch ? domesticMatch[1].trim() : null;
+      const global = globalMatch ? globalMatch[1].trim() : null;
+      if (domestic && global) return { domestic, global };
+    }
 
-    const domestic = domesticMatch ? domesticMatch[1].trim() : null;
-    const global = globalMatch ? globalMatch[1].trim() : null;
+    // Hanya Domestik
+    if (hasDomesticMarker && !hasGlobalMarker) {
+      const match = summary.match(/__DOMESTIK__\n([\s\S]*?)$/);
+      const content = match ? match[1].trim() : null;
+      if (content) return { domestic: content, global: null };
+    }
 
-    // Hanya kembalikan jika keduanya benar-benar ada isinya
-    if (!domestic || !global) return null;
+    // Hanya Global
+    if (hasGlobalMarker && !hasDomesticMarker) {
+      const match = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
+      const content = match ? match[1].trim() : null;
+      if (content) return { domestic: null, global: content };
+    }
 
-    return { domestic, global };
+    return null;
   })();
 
+  // Fallback: summary tanpa marker sama sekali
   const summaryLines = summary && !parsedSections
     ? summary.split("\n").map((l) => l.trim()).filter((l) => l.length > 0)
     : [];
@@ -167,6 +181,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
             <div className="px-4 py-3 space-y-4">
               {parsedSections.domestic && (
                 <div>
+                  {/* Label hanya muncul saat KEDUA seksi ada */}
                   {parsedSections.domestic && parsedSections.global && (
                     <div className="flex items-center gap-1.5 mb-2">
                       <span className="text-[11px] font-mono font-semibold text-foreground/70 flex items-center gap-1">
@@ -182,6 +197,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
               )}
               {parsedSections.global && (
                 <div>
+                  {/* Label hanya muncul saat KEDUA seksi ada */}
                   {parsedSections.domestic && parsedSections.global && (
                     <div className="flex items-center gap-1.5 mb-2">
                       <span className="text-[11px] font-mono font-semibold text-foreground/70 flex items-center gap-1">
@@ -212,6 +228,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                     <Bitcoin size={9} /> Kripto
                   </span>
                 ) : parsedSections ? (
+                  // Tag berdasarkan konten aktual yang berhasil di-parse
                   <div className="flex items-center gap-1 flex-wrap">
                     {parsedSections.domestic && (
                       <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15 shrink-0">
@@ -225,6 +242,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                     )}
                   </div>
                 ) : isGlobal ? (
+                  // Fallback: summary tanpa marker → gunakan kolom is_global dari DB
                   <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border shrink-0">
                     <Globe size={9} /> Global
                   </span>
