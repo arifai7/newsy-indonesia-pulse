@@ -107,6 +107,15 @@ Tulis nama sumber dalam tanda kurung di akhir setiap poin, contoh: (CoinDesk), (
       .update({ digested_at: new Date().toISOString() })
       .in("id", articleIds);
 
+    // Kirim digest kripto ke Telegram (fire-and-forget)
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    fetch(`${supabaseUrl}/functions/v1/send-to-telegram`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${supabaseAnonKey}` },
+      body: JSON.stringify({ title: digestTitle, summary: digestSummary }),
+    }).catch((err) => console.error("Failed to send crypto digest to Telegram:", err));
+
     return new Response(JSON.stringify({ success: true, digest_created: true, articles_grouped: articles.length }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
