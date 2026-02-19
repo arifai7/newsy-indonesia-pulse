@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Bitcoin, TrendingUp, ArrowLeft, Copy, Check, Layers } from "lucide-react";
+import { Bitcoin, TrendingUp, ArrowLeft, Copy, Check, Layers, Globe } from "lucide-react";
 import { ShareMenu } from "@/components/ShareMenu";
 import { formatDistanceToNow } from "date-fns";
 import { id as localeId } from "date-fns/locale";
@@ -18,6 +18,38 @@ interface DigestItem {
 }
 
 const BASE_URL = "https://bacaekonomi.com";
+
+// Strip kalimat pengantar redundan
+function stripIntroSentence(text: string): string {
+  return text
+    .replace(/^Berikut (adalah |ini |)ringkasan[^:\n]*[:\n]+/i, "")
+    .replace(/^Berikut [^:\n]*berita[^:\n]*[:\n]+/i, "")
+    .replace(/^(Berikut|Ini|Di bawah ini)[^•\n]*?\n/i, "")
+    .trim();
+}
+
+// Pindahkan (Sumber) agar muncul setelah titik
+function fixSourcePosition(line: string): string {
+  return line.replace(/\s+(\([^)]+\))\s*\.$/, '. $1').replace(/\s+(\([^)]+\))$/, ' $1');
+}
+
+function SectionLines({ text }: { text: string }) {
+  const cleaned = stripIntroSentence(text);
+  const lines = cleaned.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+  return (
+    <div className="space-y-3">
+      {lines.map((line, i) => {
+        const fixed = fixSourcePosition(line);
+        const bullet = fixed.startsWith("•") || fixed.startsWith("-") ? fixed : `• ${fixed}`;
+        return (
+          <p key={i} className="text-base text-foreground/90 leading-relaxed">
+            {bullet}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function DigestDetail() {
   const { id } = useParams<{ id: string }>();
@@ -46,7 +78,25 @@ export default function DigestDetail() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const summaryLines = item?.summary
+  // Parse sections __DOMESTIK__ dan __GLOBAL__
+  const parsedSections = (() => {
+    if (!item?.summary) return null;
+    const summary = item.summary;
+    const hasDomesticMarker = summary.includes("__DOMESTIK__");
+    const hasGlobalMarker = summary.includes("__GLOBAL__");
+    if (!hasDomesticMarker && !hasGlobalMarker) return null;
+
+    const domesticMatch = summary.match(/__DOMESTIK__\n([\s\S]*?)(?=__GLOBAL__|$)/);
+    const globalMatch = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
+
+    return {
+      domestic: domesticMatch ? domesticMatch[1].trim() : null,
+      global: globalMatch ? globalMatch[1].trim() : null,
+    };
+  })();
+
+  // Fallback: plain lines jika tidak ada section markers
+  const summaryLines = item?.summary && !parsedSections
     ? item.summary.split("\n").map((l) => l.trim()).filter((l) => l.length > 0)
     : [];
 
@@ -108,6 +158,19 @@ export default function DigestDetail() {
                 <span className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                   <Bitcoin size={10} /> Kripto
                 </span>
+              ) : parsedSections ? (
+                <div className="flex items-center gap-1.5">
+                  {parsedSections.domestic && (
+                    <span className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded-full bg-primary/8 text-primary/70 border border-primary/20">
+                      <TrendingUp size={10} /> Domestik
+                    </span>
+                  )}
+                  {parsedSections.global && (
+                    <span className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded-full bg-secondary text-muted-foreground border border-border">
+                      <Globe size={10} /> Global
+                    </span>
+                  )}
+                </div>
               ) : (
                 <span className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded-full bg-primary/8 text-primary/70 border border-primary/20">
                   <TrendingUp size={10} /> Ekonomi RI
@@ -130,16 +193,45 @@ export default function DigestDetail() {
             {/* Divider */}
             <div className="border-t border-border mb-6" />
 
-            {/* Summary bullets */}
-            {summaryLines.length > 0 && (
-              <div className="space-y-4 mb-8">
-                {summaryLines.map((line, i) => (
-                  <p key={i} className="text-base text-foreground/90 leading-relaxed">
-                    {line.startsWith("•") || line.startsWith("-") ? line : `• ${line}`}
-                  </p>
-                ))}
+            {/* Summary: combined digest with Domestik + Global sections */}
+            {parsedSections ? (
+              <div className="space-y-6 mb-8">
+                {parsedSections.domestic && (
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-3">
+                      <span className="text-[12px] font-mono font-semibold text-foreground/70 flex items-center gap-1.5">
+                        🇮🇩 Intisari Domestik
+                      </span>
+                    </div>
+                    <SectionLines text={parsedSections.domestic} />
+                  </div>
+                )}
+                {parsedSections.domestic && parsedSections.global && (
+                  <div className="border-t border-border/40" />
+                )}
+                {parsedSections.global && (
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-3">
+                      <span className="text-[12px] font-mono font-semibold text-foreground/70 flex items-center gap-1.5">
+                        🌐 Intisari Global
+                      </span>
+                    </div>
+                    <SectionLines text={parsedSections.global} />
+                  </div>
+                )}
               </div>
-            )}
+            ) : summaryLines.length > 0 ? (
+              <div className="space-y-4 mb-8">
+                {summaryLines.map((line, i) => {
+                  const fixed = fixSourcePosition(line);
+                  return (
+                    <p key={i} className="text-base text-foreground/90 leading-relaxed">
+                      {fixed.startsWith("•") || fixed.startsWith("-") ? fixed : `• ${fixed}`}
+                    </p>
+                  );
+                })}
+              </div>
+            ) : null}
 
             {/* Divider */}
             <div className="border-t border-border mb-6" />

@@ -36,7 +36,10 @@ export function useCryptoNews() {
         { event: "INSERT", schema: "public", table: "news", filter: "is_crypto=eq.true" },
         (payload) => {
           const newItem = payload.new as NewsItem;
-          setCryptoNews((prev) => [newItem, ...prev]);
+          // Jangan tampilkan digest kripto di tab Kripto
+          if (!newItem.is_digest) {
+            setCryptoNews((prev) => [newItem, ...prev]);
+          }
         }
       )
       .subscribe();
