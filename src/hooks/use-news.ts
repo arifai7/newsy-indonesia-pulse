@@ -23,13 +23,22 @@ export function useNews() {
   const [loading, setLoading] = useState(true);
 
   const fetchNews = useCallback(async () => {
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    // Hitung awal hari ini dalam WIB (UTC+7)
+    const now = new Date();
+    const wibOffsetMs = 7 * 60 * 60 * 1000;
+    const wibNow = new Date(now.getTime() + wibOffsetMs);
+    const wibMidnight = new Date(
+      Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), wibNow.getUTCDate())
+    );
+    // Kembalikan ke UTC untuk query
+    const since = new Date(wibMidnight.getTime() - wibOffsetMs).toISOString();
+
     const { data, error } = await supabase
       .from("news")
       .select("*")
       .gte("published_at", since)
       .order("published_at", { ascending: false })
-      .limit(300);
+      .limit(1000);
 
     if (error) {
       console.error("Error fetching news:", error);
