@@ -25,7 +25,11 @@ serve(async (req) => {
       const lines = text.split("\n").map(l => l.trim()).filter(l => l.length > 0);
       return lines.map(line => {
         // Hapus bullet di awal jika ada
-        const clean = line.replace(/^[•\-]\s*/, "");
+        let clean = line.replace(/^[•\-]\s*/, "");
+        // Pindahkan (Sumber) agar setelah titik: "kalimat (Sumber)." → "kalimat. (Sumber)"
+        clean = clean.replace(/\s+(\([^)]+\))\s*\.$/, '. $1');
+        // Pastikan kalimat diakhiri titik sebelum (Sumber) jika (Sumber) di akhir tanpa titik sebelumnya
+        clean = clean.replace(/([^.])\s+(\([^)]+\))$/, '$1. $2');
         return escapeMd(clean);
       }).join("\n\n");
     };
@@ -33,19 +37,24 @@ serve(async (req) => {
     let bodyText = "";
     const hasDomestic = summary.includes("__DOMESTIK__");
     const hasGlobal = summary.includes("__GLOBAL__");
+    const isCombined = hasDomestic && hasGlobal;
 
     if (hasDomestic || hasGlobal) {
       const parts: string[] = [];
       if (hasDomestic) {
         const match = summary.match(/__DOMESTIK__\n([\s\S]*?)(?=__GLOBAL__|$)/);
         if (match) {
-          parts.push(`🇮🇩 *${escapeMd("Intisari Domestik")}*\n\n${formatSection(match[1].trim())}`);
+          const content = formatSection(match[1].trim());
+          // Hanya tampilkan label jika ada kedua seksi
+          parts.push(isCombined ? `🇮🇩 *${escapeMd("Intisari Domestik")}*\n\n${content}` : content);
         }
       }
       if (hasGlobal) {
         const match = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
         if (match) {
-          parts.push(`🌐 *${escapeMd("Intisari Global")}*\n\n${formatSection(match[1].trim())}`);
+          const content = formatSection(match[1].trim());
+          // Hanya tampilkan label jika ada kedua seksi
+          parts.push(isCombined ? `🌐 *${escapeMd("Intisari Global")}*\n\n${content}` : content);
         }
       }
       bodyText = parts.join("\n\n\\-\\-\\-\n\n");
