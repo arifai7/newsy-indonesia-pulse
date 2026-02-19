@@ -94,10 +94,12 @@ DESKRIPSI: ${item.description || "(tidak ada)"}
 
 Tugas kamu:
 1. Terjemahkan JUDUL ke Bahasa Indonesia yang natural dan profesional. Pertahankan nama koin, angka, dan istilah teknis kripto (BTC, ETH, DeFi, NFT, dll) dalam bentuk aslinya.
-2. Buat 3 poin ringkasan dalam Bahasa Indonesia profesional. Fokus pada: angka/data konkret, pergerakan harga, kebijakan, atau dampak pasar kripto.
+2. Tentukan SATU kategori yang paling tepat dari pilihan berikut: Bitcoin, Ethereum, Altcoin, DeFi, NFT, Regulasi Kripto, Pasar, Mining. Pilih berdasarkan topik utama berita.
+3. Buat 3 poin ringkasan dalam Bahasa Indonesia profesional. Fokus pada: angka/data konkret, pergerakan harga, kebijakan, atau dampak pasar kripto.
 
 Format output HARUS PERSIS seperti ini (tanpa teks lain):
 JUDUL_ID: [judul dalam bahasa indonesia]
+KATEGORI: [satu kata kategori dari pilihan di atas]
 • [Poin pertama]
 • [Poin kedua]
 • [Poin ketiga]`;
@@ -126,6 +128,11 @@ JUDUL_ID: [judul dalam bahasa indonesia]
             const titleIdMatch = aiText.match(/JUDUL_ID:\s*(.+)/);
             const titleId = titleIdMatch ? titleIdMatch[1].trim() : item.title;
 
+            const categoryMatch = aiText.match(/KATEGORI:\s*(.+)/);
+            const validCategories = ["Bitcoin", "Ethereum", "Altcoin", "DeFi", "NFT", "Regulasi Kripto", "Pasar", "Mining"];
+            const rawCategory = categoryMatch ? categoryMatch[1].trim() : "Kripto";
+            const category = validCategories.includes(rawCategory) ? rawCategory : "Kripto";
+
             // Extract bullet points as summary
             const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");
             const descId = bulletLines || item.description.slice(0, 300);
@@ -138,7 +145,7 @@ JUDUL_ID: [judul dalam bahasa indonesia]
               summary: descId,
               original_url: item.url,
               source: rssSource.source,
-              category: "Kripto",
+              category: category,
               published_at: publishedAt,
               is_digest: false,
               is_crypto: true,
