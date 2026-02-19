@@ -77,11 +77,11 @@ ${domesticContext}
 
 Buat 3-5 poin ringkasan yang menggabungkan semua berita ini. Fokus pada angka konkret, kebijakan, dan dampak pasar.
 
-Format output HARUS PERSIS seperti ini:
-• [Poin dari berita dengan sumber: (Nama Sumber)]
+Format output HARUS PERSIS seperti ini (langsung poin-poin, tanpa kalimat pengantar):
+• [Poin berita ringkas (Nama Sumber)]
 • [dst...]
 
-Gunakan bahasa Indonesia profesional.`;
+Tulis nama sumber dalam tanda kurung di akhir setiap poin, contoh: (CNBC Indonesia), (Katadata), (Bloomberg Technoz). Gunakan bahasa Indonesia profesional. Tidak perlu kata "sumber" sebelum nama sumber.`;
 
       const domRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
@@ -110,11 +110,11 @@ ${globalContext}
 
 Buat 3-5 poin ringkasan yang menggabungkan semua berita ini. Fokus pada angka konkret, kebijakan bank sentral, dan pergerakan pasar global.
 
-Format output HARUS PERSIS seperti ini:
-• [Poin dari berita dengan sumber: (Nama Sumber)]
+Format output HARUS PERSIS seperti ini (langsung poin-poin, tanpa kalimat pengantar):
+• [Poin berita ringkas (Nama Sumber)]
 • [dst...]
 
-Gunakan bahasa Indonesia profesional.`;
+Tulis nama sumber dalam tanda kurung di akhir setiap poin, contoh: (Bloomberg), (Reuters), (WSJ). Gunakan bahasa Indonesia profesional. Tidak perlu kata "sumber" sebelum nama sumber.`;
 
       const globRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",

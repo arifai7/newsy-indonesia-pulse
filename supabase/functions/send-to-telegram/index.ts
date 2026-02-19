@@ -12,21 +12,48 @@ serve(async (req) => {
     const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN");
     if (!TELEGRAM_BOT_TOKEN) throw new Error("TELEGRAM_BOT_TOKEN not configured");
 
-    const { title, summary, time } = await req.json();
+    const { title, summary } = await req.json();
 
     if (!title || !summary) throw new Error("title and summary are required");
 
-    // Format pesan Telegram dengan MarkdownV2
+    // Format pesan Telegram — hapus marker section, gunakan spasi antar baris, tanpa jam
     const escapeMd = (text: string) =>
       text.replace(/[_*[\]()~`>#+\-=|{}.!\\]/g, "\\$&");
 
-    const timeStr = time || new Date().toLocaleTimeString("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "Asia/Jakarta",
-    });
+    // Proses summary: hapus marker, pisahkan section, format dengan baris kosong antar poin
+    const formatSection = (text: string): string => {
+      const lines = text.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+      return lines.map(line => {
+        // Hapus bullet di awal jika ada
+        const clean = line.replace(/^[•\-]\s*/, "");
+        return escapeMd(clean);
+      }).join("\n\n");
+    };
 
-    const message = `📊 *${escapeMd(title)}*\n\n${escapeMd(summary)}\n\n🕐 ${escapeMd(timeStr)} WIB`;
+    let bodyText = "";
+    const hasDomestic = summary.includes("__DOMESTIK__");
+    const hasGlobal = summary.includes("__GLOBAL__");
+
+    if (hasDomestic || hasGlobal) {
+      const parts: string[] = [];
+      if (hasDomestic) {
+        const match = summary.match(/__DOMESTIK__\n([\s\S]*?)(?=__GLOBAL__|$)/);
+        if (match) {
+          parts.push(`🇮🇩 *${escapeMd("Intisari Domestik")}*\n\n${formatSection(match[1].trim())}`);
+        }
+      }
+      if (hasGlobal) {
+        const match = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
+        if (match) {
+          parts.push(`🌐 *${escapeMd("Intisari Global")}*\n\n${formatSection(match[1].trim())}`);
+        }
+      }
+      bodyText = parts.join("\n\n\\-\\-\\-\n\n");
+    } else {
+      bodyText = formatSection(summary);
+    }
+
+    const message = `📊 *${escapeMd(title)}*\n\n${bodyText}`;
 
     const telegramUrl = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
 
