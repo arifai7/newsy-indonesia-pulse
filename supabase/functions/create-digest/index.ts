@@ -182,6 +182,14 @@ Hanya tulis judulnya saja, tanpa tanda kutip.`;
     }
     const finalSummary = finalSections.join("\n\n");
 
+    // Batalkan jika tidak ada summary yang berhasil dibuat
+    if (!domesticSummary && !globalSummary) {
+      return new Response(JSON.stringify({
+        success: true,
+        message: "AI summary generation failed, digest skipped",
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     // Sumber unik gabungan
     const allArticles = [...(domesticArticles || []), ...(globalArticles || [])];
     const uniqueSources = [...new Set(allArticles.map(a => a.source))].join(", ");
@@ -191,6 +199,9 @@ Hanya tulis judulnya saja, tanpa tanda kutip.`;
     const categoryCounts: Record<string, number> = {};
     allArticles.forEach(a => { categoryCounts[a.category] = (categoryCounts[a.category] || 0) + 1; });
     const dominantCategory = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "Makro";
+
+    // is_global: true hanya jika digest hanya berisi artikel global (tidak ada domestik)
+    const digestIsGlobal = !hasDomestic && hasGlobal;
 
     // Insert digest gabungan ke tabel news
     const { error: insertError } = await supabase.from("news").insert({
@@ -202,6 +213,7 @@ Hanya tulis judulnya saja, tanpa tanda kutip.`;
       published_at: new Date().toISOString(),
       is_digest: true,
       is_crypto: false,
+      is_global: digestIsGlobal,
       source_count: totalCount,
       raw_content: allArticles.map((a, i) => `[${i+1}] ${a.source}: ${a.title}`).join("\n"),
     } as Record<string, unknown>);
