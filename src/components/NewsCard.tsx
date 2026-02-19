@@ -74,20 +74,23 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
   const isDigest = item.is_digest === true;
   const isGlobal = (item as unknown as Record<string, unknown>).is_global === true;
 
-  // Parse summary sections for combined digest (Domestik + Global)
+  // Parse summary sections — hanya "combined" jika KEDUA Domestik & Global ada isinya
   const parsedSections = (() => {
     if (!isDigest || !summary) return null;
     const hasDomesticMarker = summary.includes("__DOMESTIK__");
     const hasGlobalMarker = summary.includes("__GLOBAL__");
-    if (!hasDomesticMarker && !hasGlobalMarker) return null;
+    if (!hasDomesticMarker || !hasGlobalMarker) return null; // butuh keduanya
 
     const domesticMatch = summary.match(/__DOMESTIK__\n([\s\S]*?)(?=__GLOBAL__|$)/);
     const globalMatch = summary.match(/__GLOBAL__\n([\s\S]*?)$/);
 
-    return {
-      domestic: domesticMatch ? domesticMatch[1].trim() : null,
-      global: globalMatch ? globalMatch[1].trim() : null,
-    };
+    const domestic = domesticMatch ? domesticMatch[1].trim() : null;
+    const global = globalMatch ? globalMatch[1].trim() : null;
+
+    // Hanya kembalikan jika keduanya benar-benar ada isinya
+    if (!domestic || !global) return null;
+
+    return { domestic, global };
   })();
 
   const summaryLines = summary && !parsedSections
