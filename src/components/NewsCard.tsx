@@ -182,32 +182,32 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
           ) : null}
 
           {/* Footer */}
-          <div className="px-4 pb-2 flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
+          <div className="px-4 pb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
               {isDigest ? (
                 item.is_crypto ? (
-                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/10 text-primary/70 border border-primary/20">
+                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/10 text-primary/70 border border-primary/20 shrink-0">
                     <Bitcoin size={9} /> Kripto
                   </span>
                 ) : parsedSections ? (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 flex-wrap">
                     {parsedSections.domestic && (
-                      <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15">
+                      <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15 shrink-0">
                         <TrendingUp size={9} /> Domestik
                       </span>
                     )}
                     {parsedSections.global && (
-                      <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
+                      <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border shrink-0">
                         <Globe size={9} /> Global
                       </span>
                     )}
                   </div>
                 ) : isGlobal ? (
-                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
+                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border shrink-0">
                     <Globe size={9} /> Global
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15">
+                  <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/60 border border-primary/15 shrink-0">
                     <TrendingUp size={9} /> Domestik
                   </span>
                 )
@@ -215,10 +215,10 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
                 <SourceTag source={item.source} url={item.original_url} />
               )}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={handleCopy}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-all"
                 title={t.copy}
               >
                 {copied ? <Check size={13} className="text-primary" /> : <Copy size={13} />}
