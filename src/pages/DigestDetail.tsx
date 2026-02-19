@@ -198,11 +198,13 @@ export default function DigestDetail() {
               <div className="space-y-6 mb-8">
                 {parsedSections.domestic && (
                   <div>
-                    <div className="flex items-center gap-1.5 mb-3">
-                      <span className="text-[12px] font-mono font-semibold text-foreground/70 flex items-center gap-1.5">
-                        🇮🇩 Intisari Domestik
-                      </span>
-                    </div>
+                    {parsedSections.domestic && parsedSections.global && (
+                      <div className="flex items-center gap-1.5 mb-3">
+                        <span className="text-[12px] font-mono font-semibold text-foreground/70 flex items-center gap-1.5">
+                          🇮🇩 Intisari Domestik
+                        </span>
+                      </div>
+                    )}
                     <SectionLines text={parsedSections.domestic} />
                   </div>
                 )}
@@ -211,11 +213,13 @@ export default function DigestDetail() {
                 )}
                 {parsedSections.global && (
                   <div>
-                    <div className="flex items-center gap-1.5 mb-3">
-                      <span className="text-[12px] font-mono font-semibold text-foreground/70 flex items-center gap-1.5">
-                        🌐 Intisari Global
-                      </span>
-                    </div>
+                    {parsedSections.domestic && parsedSections.global && (
+                      <div className="flex items-center gap-1.5 mb-3">
+                        <span className="text-[12px] font-mono font-semibold text-foreground/70 flex items-center gap-1.5">
+                          🌐 Intisari Global
+                        </span>
+                      </div>
+                    )}
                     <SectionLines text={parsedSections.global} />
                   </div>
                 )}

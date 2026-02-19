@@ -158,11 +158,13 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
             <div className="px-4 py-3 space-y-4">
               {parsedSections.domestic && (
                 <div>
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <span className="text-[11px] font-mono font-semibold text-foreground/70 flex items-center gap-1">
-                      🇮🇩 Intisari Domestik
-                    </span>
-                  </div>
+                  {parsedSections.domestic && parsedSections.global && (
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <span className="text-[11px] font-mono font-semibold text-foreground/70 flex items-center gap-1">
+                        🇮🇩 Intisari Domestik
+                      </span>
+                    </div>
+                  )}
                   <SectionLines text={parsedSections.domestic} />
                 </div>
               )}
@@ -171,11 +173,13 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
               )}
               {parsedSections.global && (
                 <div>
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <span className="text-[11px] font-mono font-semibold text-foreground/70 flex items-center gap-1">
-                      🌐 Intisari Global
-                    </span>
-                  </div>
+                  {parsedSections.domestic && parsedSections.global && (
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <span className="text-[11px] font-mono font-semibold text-foreground/70 flex items-center gap-1">
+                        🌐 Intisari Global
+                      </span>
+                    </div>
+                  )}
                   <SectionLines text={parsedSections.global} />
                 </div>
               )}
