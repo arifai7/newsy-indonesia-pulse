@@ -15,133 +15,224 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Ambil artikel Ekonomi RI non-digest yang belum digabungkan dalam 5 menit terakhir
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+
     const since = new Date(Date.now() - 6 * 60 * 1000).toISOString(); // 6 menit buffer
-    const { data: articles, error } = await supabase
+
+    // Ambil artikel Domestik yang belum di-digest
+    const { data: domesticArticles, error: domErr } = await supabase
       .from("news")
       .select("*")
       .eq("is_digest", false)
       .eq("is_crypto", false)
+      .eq("is_global", false)
       .is("digested_at", null)
       .gte("created_at", since)
       .order("created_at", { ascending: true });
 
-    if (error) throw error;
+    if (domErr) throw domErr;
 
-    // Perlu minimal 2 artikel untuk membuat digest
-    if (!articles || articles.length < 2) {
-      return new Response(JSON.stringify({ success: true, message: "Not enough articles for digest", count: articles?.length ?? 0 }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    // Ambil artikel Global yang belum di-digest
+    const { data: globalArticles, error: globErr } = await supabase
+      .from("news")
+      .select("*")
+      .eq("is_digest", false)
+      .eq("is_crypto", false)
+      .eq("is_global", true)
+      .is("digested_at", null)
+      .gte("created_at", since)
+      .order("created_at", { ascending: true });
+
+    if (globErr) throw globErr;
+
+    const hasDomestic = domesticArticles && domesticArticles.length >= 2;
+    const hasGlobal = globalArticles && globalArticles.length >= 2;
+
+    // Perlu setidaknya satu sumber dengan minimal 2 artikel
+    if (!hasDomestic && !hasGlobal) {
+      return new Response(JSON.stringify({
+        success: true,
+        message: "Not enough articles for digest",
+        domestic: domesticArticles?.length ?? 0,
+        global: globalArticles?.length ?? 0,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // Susun konteks berita untuk AI
-    const articlesContext = articles.map((a, i) =>
-      `[${i + 1}] ${a.source}: ${a.title}\n${a.summary || a.raw_content?.slice(0, 300) || ""}`
-    ).join("\n\n");
+    // =========================================================
+    // Buat ringkasan per sumber menggunakan AI
+    // =========================================================
+    let domesticSummary = "";
+    let globalSummary = "";
+    let combinedTitle = "";
 
-    // Tentukan kategori yang paling dominan
-    const categoryCounts: Record<string, number> = {};
-    articles.forEach(a => { categoryCounts[a.category] = (categoryCounts[a.category] || 0) + 1; });
-    const dominantCategory = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1])[0][0];
+    if (hasDomestic) {
+      const domesticContext = domesticArticles!.map((a, i) =>
+        `[${i + 1}] ${a.source}: ${a.title}\n${a.summary || a.raw_content?.slice(0, 300) || ""}`
+      ).join("\n\n");
 
-    // Panggil AI untuk membuat ringkasan digest
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+      const domPrompt = `Kamu adalah editor berita ekonomi Indonesia. Berikut ${domesticArticles!.length} berita ekonomi domestik Indonesia:
 
-    const prompt = `Kamu adalah editor berita ekonomi Indonesia. Berikut adalah ${articles.length} berita ekonomi yang terbit dalam 5 menit terakhir dari berbagai sumber:
+${domesticContext}
 
-${articlesContext}
-
-Buat ringkasan "Kilasan 5 Menit" yang menggabungkan semua berita ini menjadi:
-1. Judul ringkas yang mencerminkan isi keseluruhan (maks 80 karakter), tanpa tanda kutip
-2. Poin-poin ringkasan (satu poin per berita, fokus pada data konkret, angka, dan dampak pasar)
+Buat 3-5 poin ringkasan yang menggabungkan semua berita ini. Fokus pada angka konkret, kebijakan, dan dampak pasar.
 
 Format output HARUS PERSIS seperti ini:
-JUDUL: [judul ringkasan di sini]
-• [Poin dari berita 1 dengan sumber: (Nama Sumber)]
-• [Poin dari berita 2 dengan sumber: (Nama Sumber)]
+• [Poin dari berita dengan sumber: (Nama Sumber)]
 • [dst...]
 
-Gunakan bahasa Indonesia profesional. Setiap poin maksimal 2 kalimat.`;
+Gunakan bahasa Indonesia profesional.`;
 
-    const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      const domRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "google/gemini-3-flash-preview",
+          messages: [{ role: "user", content: domPrompt }],
+          max_tokens: 500,
+        }),
+      });
+
+      if (domRes.ok) {
+        const domData = await domRes.json();
+        domesticSummary = domData.choices[0].message.content.trim();
+      }
+    }
+
+    if (hasGlobal) {
+      const globalContext = globalArticles!.map((a, i) =>
+        `[${i + 1}] ${a.source}: ${a.title}\n${a.summary || a.raw_content?.slice(0, 300) || ""}`
+      ).join("\n\n");
+
+      const globPrompt = `Kamu adalah editor berita ekonomi global. Berikut ${globalArticles!.length} berita ekonomi internasional:
+
+${globalContext}
+
+Buat 3-5 poin ringkasan yang menggabungkan semua berita ini. Fokus pada angka konkret, kebijakan bank sentral, dan pergerakan pasar global.
+
+Format output HARUS PERSIS seperti ini:
+• [Poin dari berita dengan sumber: (Nama Sumber)]
+• [dst...]
+
+Gunakan bahasa Indonesia profesional.`;
+
+      const globRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "google/gemini-3-flash-preview",
+          messages: [{ role: "user", content: globPrompt }],
+          max_tokens: 500,
+        }),
+      });
+
+      if (globRes.ok) {
+        const globData = await globRes.json();
+        globalSummary = globData.choices[0].message.content.trim();
+      }
+    }
+
+    // Buat judul gabungan
+    const titleSources: string[] = [];
+    if (hasDomestic) titleSources.push("Domestik");
+    if (hasGlobal) titleSources.push("Global");
+
+    const titlePrompt = `Berikan satu judul ringkas dalam Bahasa Indonesia (maks 80 karakter) untuk kilasan berita ${titleSources.join(" & ")} berikut:
+${hasDomestic ? `\nDomestik:\n${domesticSummary.slice(0, 300)}` : ""}
+${hasGlobal ? `\nGlobal:\n${globalSummary.slice(0, 300)}` : ""}
+
+Hanya tulis judulnya saja, tanpa tanda kutip.`;
+
+    const titleRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
+      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 800,
+        model: "google/gemini-2.5-flash-lite",
+        messages: [{ role: "user", content: titlePrompt }],
+        max_tokens: 100,
       }),
     });
 
-    if (!aiResponse.ok) {
-      const err = await aiResponse.text();
-      throw new Error(`AI error ${aiResponse.status}: ${err}`);
+    if (titleRes.ok) {
+      const titleData = await titleRes.json();
+      combinedTitle = titleData.choices[0].message.content.trim().replace(/^["']|["']$/g, "");
     }
 
-    const aiData = await aiResponse.json();
-    const aiText = aiData.choices[0].message.content.trim();
+    if (!combinedTitle) {
+      combinedTitle = `Kilasan ${titleSources.join(" & ")} Terkini`;
+    }
 
-    // Parse judul dan summary dari output AI
-    const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
-    const digestTitle = titleMatch ? titleMatch[1].trim() : `Kilasan ${articles.length} Berita Ekonomi`;
-    const digestSummary = aiText.replace(/JUDUL:.*\n?/, "").trim();
+    // Susun summary gabungan dengan penanda seksi
+    const sections: string[] = [];
+    if (hasDomestic && domesticSummary) {
+      sections.push(`DOMESTIK:\n${domesticSummary}`);
+    }
+    if (hasGlobal && globalSummary) {
+      sections.push(`GLOBAL:\n${globalSummary}`);
+    }
+    const combinedSummary = sections.join("\n\nGLOBAL_SECTION_SEPARATOR\n\n").replace("DOMESTIK:\n", "").replace("GLOBAL:\n", "");
 
-    // Daftar sumber unik
-    const uniqueSources = [...new Set(articles.map(a => a.source))].join(", ");
+    // Susun ulang dengan marker yang benar
+    const finalSections: string[] = [];
+    if (hasDomestic && domesticSummary) {
+      finalSections.push(`__DOMESTIK__\n${domesticSummary}`);
+    }
+    if (hasGlobal && globalSummary) {
+      finalSections.push(`__GLOBAL__\n${globalSummary}`);
+    }
+    const finalSummary = finalSections.join("\n\n");
 
-    // Insert digest ke tabel news
+    // Sumber unik gabungan
+    const allArticles = [...(domesticArticles || []), ...(globalArticles || [])];
+    const uniqueSources = [...new Set(allArticles.map(a => a.source))].join(", ");
+    const totalCount = allArticles.length;
+
+    // Tentukan kategori dominan
+    const categoryCounts: Record<string, number> = {};
+    allArticles.forEach(a => { categoryCounts[a.category] = (categoryCounts[a.category] || 0) + 1; });
+    const dominantCategory = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "Makro";
+
+    // Insert digest gabungan ke tabel news
     const { error: insertError } = await supabase.from("news").insert({
-      title: digestTitle,
-      summary: digestSummary,
+      title: combinedTitle,
+      summary: finalSummary,
       original_url: `https://digest-${Date.now()}`,
       source: `Kilasan · ${uniqueSources}`,
       category: dominantCategory,
       published_at: new Date().toISOString(),
       is_digest: true,
-      source_count: articles.length,
-      raw_content: articlesContext,
-    });
+      is_crypto: false,
+      source_count: totalCount,
+      raw_content: allArticles.map((a, i) => `[${i+1}] ${a.source}: ${a.title}`).join("\n"),
+    } as Record<string, unknown>);
 
     if (insertError) throw insertError;
 
     // Tandai artikel sebagai sudah di-digest
-    const articleIds = articles.map(a => a.id);
-    await supabase
-      .from("news")
-      .update({ digested_at: new Date().toISOString() })
-      .in("id", articleIds);
+    const allIds = allArticles.map(a => a.id);
+    if (allIds.length > 0) {
+      await supabase.from("news").update({ digested_at: new Date().toISOString() }).in("id", allIds);
+    }
 
-    // Kirim digest ke Telegram (fire-and-forget, tidak blokir response)
+    // Kirim digest ke Telegram (fire-and-forget)
     const timeStr = new Date().toLocaleTimeString("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "Asia/Jakarta",
+      hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
     });
-
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-
     fetch(`${supabaseUrl}/functions/v1/send-to-telegram`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${supabaseAnonKey}`,
-      },
-      body: JSON.stringify({
-        title: digestTitle,
-        summary: digestSummary,
-        time: timeStr,
-      }),
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${supabaseAnonKey}` },
+      body: JSON.stringify({ title: combinedTitle, summary: finalSummary, time: timeStr }),
     }).catch((err) => console.error("Failed to send to Telegram:", err));
 
-    return new Response(JSON.stringify({ success: true, digest_created: true, articles_grouped: articles.length }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return new Response(JSON.stringify({
+      success: true,
+      digest_created: true,
+      domestic_articles: domesticArticles?.length ?? 0,
+      global_articles: globalArticles?.length ?? 0,
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
   } catch (e) {
     console.error("create-digest error:", e);
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {

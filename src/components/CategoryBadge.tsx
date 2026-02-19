@@ -1,5 +1,5 @@
 const CATEGORY_CONFIG: Record<string, { label: string; color: string }> = {
-  // Kategori Ekonomi RI
+  // Kategori Ekonomi Domestik
   "IHSG": { label: "IHSG", color: "bg-blue-500/10 text-blue-400 border-blue-500/20" },
   "Rupiah": { label: "Rupiah", color: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" },
   "Komoditas": { label: "Komoditas", color: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20" },
@@ -7,6 +7,14 @@ const CATEGORY_CONFIG: Record<string, { label: string; color: string }> = {
   "Global": { label: "Global", color: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20" },
   "Makro": { label: "Makro", color: "bg-primary/10 text-primary border-primary/20" },
   "Regulasi": { label: "Regulasi", color: "bg-orange-500/10 text-orange-400 border-orange-500/20" },
+  // Kategori Global
+  "Pasar Global": { label: "Pasar Global", color: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20" },
+  "Ekonomi AS": { label: "Ekonomi AS", color: "bg-blue-500/10 text-blue-400 border-blue-500/20" },
+  "Ekonomi Global": { label: "Ekonomi Global", color: "bg-violet-500/10 text-violet-400 border-violet-500/20" },
+  "Energi": { label: "Energi", color: "bg-orange-500/10 text-orange-400 border-orange-500/20" },
+  "Teknologi": { label: "Teknologi", color: "bg-sky-500/10 text-sky-400 border-sky-500/20" },
+  "Cina": { label: "Cina", color: "bg-red-500/10 text-red-400 border-red-500/20" },
+  "Eropa": { label: "Eropa", color: "bg-blue-500/10 text-blue-400 border-blue-500/20" },
   // Kategori Kripto
   "Bitcoin": { label: "Bitcoin", color: "bg-amber-500/10 text-amber-400 border-amber-500/20" },
   "Ethereum": { label: "Ethereum", color: "bg-violet-500/10 text-violet-400 border-violet-500/20" },
