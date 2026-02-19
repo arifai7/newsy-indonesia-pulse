@@ -16,7 +16,7 @@ export function DailySummaryCard({ item }: DailySummaryCardProps) {
 
   // Split paragraphs — treat double newline as paragraph break
   // Single newlines within a paragraph are preserved via whitespace-pre-line
-  const paragraphs = item.summary.split(/\n\n+/).map(p => p.trim()).filter(Boolean);
+  const paragraphs = item.summary.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
   const hasMore = paragraphs.length > 2;
 
   return (
