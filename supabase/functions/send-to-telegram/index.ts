@@ -26,6 +26,10 @@ serve(async (req) => {
       return lines.map(line => {
         // Hapus bullet di awal jika ada
         let clean = line.replace(/^[•\-]\s*/, "");
+        // Gabungkan sumber ganda: "(Sumber1), (Sumber2)" → "(Sumber1, Sumber2)"
+        while (/\(([^)]+)\),\s*\(([^)]+)\)/.test(clean)) {
+          clean = clean.replace(/\(([^)]+)\),\s*\(([^)]+)\)/g, '($1, $2)');
+        }
         // Pindahkan (Sumber) agar setelah titik: "kalimat (Sumber)." → "kalimat. (Sumber)"
         clean = clean.replace(/\s+(\([^)]+\))\s*\.$/, '. $1');
         // Pastikan kalimat diakhiri titik sebelum (Sumber) jika belum ada titik
