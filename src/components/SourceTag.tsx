@@ -1,9 +1,9 @@
 import { ExternalLink } from "lucide-react";
 
 const SOURCE_COLORS: Record<string, string> = {
-  "CNBC Indonesia": "text-red-400",
-  "Kontan": "text-orange-400",
-  "Bisnis.com": "text-blue-400",
+  "CNBC Indonesia": "text-muted-foreground",
+  "Kontan": "text-muted-foreground",
+  "Bisnis.com": "text-muted-foreground",
 };
 
 interface SourceTagProps {

@@ -113,7 +113,7 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
       </div>
 
       {/* Card content */}
-      <div className="flex-1 pb-7">
+      <div className="flex-1 min-w-0 pb-7">
         {/* Header row */}
         <div className="flex items-center gap-2 mb-2 flex-wrap">
           {!isDigest && isLive ? (
@@ -126,18 +126,6 @@ export function NewsCard({ item, isNew }: NewsCardProps) {
           <span className="text-muted-foreground/40 text-sm">·</span>
           <span className="text-sm text-muted-foreground/60">{relativeTime}</span>
           <CategoryBadge category={item.category} />
-          {item.urgency_score != null && item.urgency_score >= 7 && (
-            <span
-              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${
-                item.urgency_score >= 9
-                  ? "bg-destructive/10 text-destructive border-destructive/20"
-                  : "bg-primary/10 text-primary/70 border-primary/20"
-              }`}
-              title={`Skor urgensi AI: ${item.urgency_score}/10`}
-            >
-              🔥 {item.urgency_score}/10
-            </span>
-          )}
         </div>
 
         {/* Card box */}

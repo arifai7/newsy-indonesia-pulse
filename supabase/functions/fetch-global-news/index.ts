@@ -21,14 +21,13 @@ const RSS_SOURCES = [
 ];
 
 const GLOBAL_CATEGORY_KEYWORDS: Record<string, string[]> = {
-  "Pasar Global": ["stock market", "wall street", "nasdaq", "s&p", "dow jones", "equities", "shares", "markets"],
-  "Ekonomi AS": ["federal reserve", "fed", "us economy", "gdp", "inflation", "treasury", "american", "united states"],
-  "Ekonomi Global": ["global economy", "imf", "world bank", "trade war", "tariff", "geopolitical", "g7", "g20"],
-  "Energi": ["oil", "gas", "energy", "opec", "crude", "petroleum", "brent", "wti"],
-  "Teknologi": ["tech", "ai", "artificial intelligence", "semiconductor", "apple", "google", "microsoft", "meta", "nvidia"],
-  "Cina": ["china", "chinese", "beijing", "xi jinping", "yuan", "pboc", "hong kong"],
-  "Eropa": ["europe", "european", "ecb", "euro", "germany", "france", "uk", "britain", "boe"],
-  "Komoditas": ["gold", "copper", "commodities", "metals", "agriculture", "wheat", "iron"],
+  "Ekonomi AS": ["federal reserve", "fed rate", "us economy", "us gdp", "us inflation", "treasury yield", "american economy", "united states economy", "wall street", "s&p 500", "nasdaq", "dow jones", "us jobs", "nonfarm payroll"],
+  "Cina": ["china", "chinese economy", "beijing", "xi jinping", "yuan", "pboc", "hong kong", "shenzhen", "shanghai composite"],
+  "Eropa": ["european central bank", "ecb", "euro zone", "eurozone", "germany gdp", "france economy", "uk economy", "bank of england", "boe", "brexit"],
+  "Ekonomi Global": ["imf", "world bank", "trade war", "tariff", "geopolitical", "g7", "g20", "global trade", "global growth", "world economy"],
+  "Energi": ["oil price", "crude oil", "opec", "petroleum", "brent crude", "wti crude", "natural gas price", "energy market"],
+  "Komoditas": ["gold price", "copper price", "commodities market", "metals", "iron ore", "wheat price", "agricultural"],
+  "Pasar Global": ["stock market", "equities", "market rally", "market selloff", "bull market", "bear market", "volatility", "risk-off", "risk-on"],
 };
 
 function detectGlobalCategory(title: string, description: string): string {

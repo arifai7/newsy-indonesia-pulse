@@ -130,8 +130,8 @@ KATEGORI: [satu kata kategori dari pilihan di atas]
 
             const categoryMatch = aiText.match(/KATEGORI:\s*(.+)/);
             const validCategories = ["Bitcoin", "Ethereum", "Altcoin", "DeFi", "NFT", "Regulasi Kripto", "Pasar", "Mining"];
-            const rawCategory = categoryMatch ? categoryMatch[1].trim() : "Kripto";
-            const category = validCategories.includes(rawCategory) ? rawCategory : "Kripto";
+            const rawCategory = categoryMatch ? categoryMatch[1].trim() : "Pasar";
+            const category = validCategories.includes(rawCategory) ? rawCategory : "Pasar";
 
             // Extract bullet points as summary
             const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");

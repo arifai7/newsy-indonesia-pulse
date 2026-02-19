@@ -12,7 +12,6 @@ import { useDailySummaries } from "@/hooks/use-daily-summaries";
 import { Loader2, Rss, Bitcoin, Globe } from "lucide-react";
 import { useLang } from "@/contexts/LangContext";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 
 const Index = () => {
   const { news, loading, refetch } = useNews();
@@ -24,7 +23,6 @@ const Index = () => {
   const [isFetchingCrypto, setIsFetchingCrypto] = useState(false);
   const [isFetchingGlobal, setIsFetchingGlobal] = useState(false);
   const { t } = useLang();
-  const { toast } = useToast();
 
   const filteredNews = useMemo(() => {
     const base = activeTab === "digest"
@@ -68,9 +66,8 @@ const Index = () => {
       const { error } = await supabase.functions.invoke("fetch-crypto-news");
       if (error) throw error;
       await refetchCrypto();
-      toast({ title: "₿ Kripto diperbarui", description: "Berita kripto terbaru berhasil dimuat." });
     } catch {
-      toast({ title: "Gagal memuat kripto", description: "Coba lagi beberapa saat.", variant: "destructive" });
+      // silent
     } finally {
       setIsFetchingCrypto(false);
     }
@@ -82,9 +79,8 @@ const Index = () => {
       const { error } = await supabase.functions.invoke("fetch-global-news");
       if (error) throw error;
       await refetchGlobal();
-      toast({ title: "🌐 Global diperbarui", description: "Berita global terbaru berhasil dimuat." });
     } catch {
-      toast({ title: "Gagal memuat berita global", description: "Coba lagi beberapa saat.", variant: "destructive" });
+      // silent
     } finally {
       setIsFetchingGlobal(false);
     }
@@ -116,14 +112,17 @@ const Index = () => {
         isFetching={getIsFetching()}
       />
 
-      <main className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
-        {/* Tabs + Search */}
-        <div className="mb-5 sm:mb-6 space-y-2 sm:space-y-3">
+      {/* Sticky tabs + search bar */}
+      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm border-b border-border/40 pb-2 pt-2 px-3 sm:px-4">
+        <div className="max-w-2xl mx-auto space-y-2 sm:space-y-3">
           <NewsFeedTabs active={activeTab} onChange={setActiveTab} />
           {activeTab !== "archive" && activeTab !== "info" && (
             <SearchBar value={search} onChange={setSearch} />
           )}
         </div>
+      </div>
+
+      <main className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
 
         {/* INFO TAB */}
         {activeTab === "info" && <InfoTab />}
