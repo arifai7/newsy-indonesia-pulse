@@ -86,24 +86,35 @@ SKOR:[angka]
 • [Poin kedua]
 • [Poin ketiga]`;
 
-  try {
-    const response = await fetch(ai.url, {
-      method: "POST",
-      headers: ai.headers,
-      body: JSON.stringify({
-        model: ai.model,
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 450,
-      }),
-    });
+  const MAX_RETRIES = 3;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const response = await fetch(ai.url, {
+        method: "POST",
+        headers: ai.headers,
+        body: JSON.stringify({
+          model: ai.model,
+          messages: [{ role: "user", content: prompt }],
+          max_tokens: 450,
+        }),
+      });
 
-    if (!response.ok) {
-      console.error(`AI error ${response.status} for: ${title}`);
-      return null;
-    }
+      if (response.status === 429) {
+        const backoff = Math.pow(2, attempt + 1) * 3000;
+        console.warn(`AI rate limited (attempt ${attempt + 1}/${MAX_RETRIES + 1}) for: ${title}, waiting ${backoff / 1000}s`);
+        await response.text();
+        if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
+        return null;
+      }
 
-    const data = await response.json();
-    const raw = data.choices[0].message.content.trim();
+      if (!response.ok) {
+        console.error(`AI error ${response.status} for: ${title}`);
+        await response.text();
+        return null;
+      }
+
+      const data = await response.json();
+      const raw = data.choices[0].message.content.trim();
 
     const lines = raw.split("\n");
     const scoreLine = lines[0] || "";
@@ -111,11 +122,13 @@ SKOR:[angka]
     const urgency_score = scoreMatch ? Math.min(10, Math.max(1, parseInt(scoreMatch[1]))) : 5;
     const summary = lines.slice(1).join("\n").trim();
 
-    return { summary, urgency_score };
-  } catch (err) {
-    console.error(`AI error for: ${title}`, err);
-    return null;
+      return { summary, urgency_score };
+    } catch (err) {
+      console.error(`AI error for: ${title}`, err);
+      return null;
+    }
   }
+  return null;
 }
 
 async function fetchAndParseRSS(feedUrl: string, source: string): Promise<Array<{title: string; link: string; description: string; pubDate: string}>> {
