@@ -127,7 +127,7 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    let totalInserted = 0;
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: existingNews } = await supabase
       .from("news")
       .select("original_url")
