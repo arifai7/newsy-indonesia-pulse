@@ -6,6 +6,26 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  if (geminiKey) {
+    return {
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
+      model: "gemini-2.5-flash-lite",
+    };
+  }
+  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+  if (lovableKey) {
+    return {
+      url: "https://ai.gateway.lovable.dev/v1/chat/completions",
+      headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
+      model: "google/gemini-2.5-flash-lite",
+    };
+  }
+  return null;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -14,8 +34,6 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
-
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
 
     const since = new Date(Date.now() - 6 * 60 * 1000).toISOString();
 
@@ -57,13 +75,14 @@ serve(async (req) => {
 
     // Helper untuk panggil AI dengan fallback
     async function callAI(prompt: string, maxTokens = 500): Promise<string | null> {
-      if (!LOVABLE_API_KEY) return null;
+      const ai = getAIConfig();
+      if (!ai) return null;
       try {
-        const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        const res = await fetch(ai.url, {
           method: "POST",
-          headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+          headers: ai.headers,
           body: JSON.stringify({
-            model: "google/gemini-2.5-flash-lite",
+            model: ai.model,
             messages: [{ role: "user", content: prompt }],
             max_tokens: maxTokens,
           }),

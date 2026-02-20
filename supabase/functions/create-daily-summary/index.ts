@@ -6,14 +6,35 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-async function callAI(apiKey: string, prompt: string, maxTokens = 1000): Promise<string | null> {
-  if (!apiKey) return null;
+function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  if (geminiKey) {
+    return {
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
+      model: "gemini-2.5-flash-lite",
+    };
+  }
+  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+  if (lovableKey) {
+    return {
+      url: "https://ai.gateway.lovable.dev/v1/chat/completions",
+      headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
+      model: "google/gemini-2.5-flash-lite",
+    };
+  }
+  return null;
+}
+
+async function callAI(prompt: string, maxTokens = 1000): Promise<string | null> {
+  const ai = getAIConfig();
+  if (!ai) return null;
   try {
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const res = await fetch(ai.url, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: ai.headers,
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-lite",
+        model: ai.model,
         messages: [{ role: "user", content: prompt }],
         max_tokens: maxTokens,
       }),
@@ -39,7 +60,7 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
+    
 
     const targetDate = new Date();
     targetDate.setUTCHours(targetDate.getUTCHours() - 7);
@@ -119,7 +140,7 @@ JUDUL: [judul di sini]
 
 [dst...]`;
 
-        const aiText = await callAI(LOVABLE_API_KEY, domesticPrompt, 1200);
+        const aiText = await callAI(domesticPrompt, 1200);
         let dailyTitle = `Rekap Berita Domestik ${tanggalFormatted}`;
         let dailySummary = flashArticles.map(a => `${a.title} (${a.source})`).join(". ");
 
@@ -210,7 +231,7 @@ JUDUL: [judul di sini]
 
 [dst...]`;
 
-        const aiGlobText = await callAI(LOVABLE_API_KEY, globalPrompt, 1000);
+        const aiGlobText = await callAI(globalPrompt, 1000);
         let globalTitle = `Rekap Berita Global ${tanggalFormatted}`;
         let globalSummary = globalFlash.map(a => `${a.title} (${a.source})`).join(". ");
 
@@ -290,7 +311,7 @@ JUDUL: [judul di sini]
 
 [dst...]`;
 
-        const aiCryptoText = await callAI(LOVABLE_API_KEY, cryptoPrompt, 1000);
+        const aiCryptoText = await callAI(cryptoPrompt, 1000);
         let cryptoTitle = `Rekap Kripto ${tanggalFormatted}`;
         let cryptoSummary = cryptoArticles.map(a => `${a.title} (${a.source})`).join(". ");
 

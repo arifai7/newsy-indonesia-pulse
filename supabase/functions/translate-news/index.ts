@@ -5,6 +5,26 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  if (geminiKey) {
+    return {
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
+      model: "gemini-2.5-flash-lite",
+    };
+  }
+  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+  if (lovableKey) {
+    return {
+      url: "https://ai.gateway.lovable.dev/v1/chat/completions",
+      headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
+      model: "google/gemini-2.5-flash-lite",
+    };
+  }
+  return null;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -21,9 +41,8 @@ serve(async (req) => {
       });
     }
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      // Tanpa API key, kembalikan teks asli
+    const ai = getAIConfig();
+    if (!ai) {
       return new Response(JSON.stringify({
         translations: articles.map(a => ({ id: a.id, title: a.title, summary: a.summary || "" })),
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -46,14 +65,11 @@ ${input}
 IDs in order: ${articles.map(a => a.id).join(", ")}`;
 
     try {
-      const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      const aiRes = await fetch(ai.url, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${LOVABLE_API_KEY}`,
-          "Content-Type": "application/json",
-        },
+        headers: ai.headers,
         body: JSON.stringify({
-          model: "google/gemini-2.5-flash-lite",
+          model: ai.model,
           messages: [{ role: "user", content: prompt }],
           max_tokens: 2000,
         }),
