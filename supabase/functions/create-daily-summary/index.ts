@@ -6,6 +6,30 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+async function callAI(apiKey: string, prompt: string, maxTokens = 1000): Promise<string | null> {
+  if (!apiKey) return null;
+  try {
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash-lite",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: maxTokens,
+      }),
+    });
+    if (!res.ok) {
+      console.error(`AI daily summary call failed: ${res.status}`);
+      return null;
+    }
+    const data = await res.json();
+    return data.choices[0].message.content.trim();
+  } catch (err) {
+    console.error("AI daily summary error:", err);
+    return null;
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -15,14 +39,12 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
 
-    // Target: kemarin (hari penuh dalam zona WIB/UTC+7)
     const targetDate = new Date();
-    targetDate.setUTCHours(targetDate.getUTCHours() - 7); // shift ke WIB
+    targetDate.setUTCHours(targetDate.getUTCHours() - 7);
     targetDate.setDate(targetDate.getDate() - 1);
-    const dateStr = targetDate.toISOString().split("T")[0]; // YYYY-MM-DD
+    const dateStr = targetDate.toISOString().split("T")[0];
 
     const dayStart = `${dateStr}T00:00:00+07:00`;
     const dayEnd = `${dateStr}T23:59:59+07:00`;
@@ -87,7 +109,7 @@ Kategori utama hari ini: ${topCategories.join(", ")}.
 
 Tugas kamu:
 1. Buat JUDUL ringkasan harian yang informatif dan padat (maks 90 karakter), tanpa tanda kutip
-2. Buat NARASI ringkasan harian dalam 4-6 paragraf singkat yang merangkum tema-tema utama hari ini. Setiap paragraf fokus pada satu tema/kategori. Gunakan bahasa Indonesia profesional dan jelas.
+2. Buat NARASI ringkasan harian dalam 4-6 paragraf singkat.
 
 Format output HARUS PERSIS seperti ini:
 JUDUL: [judul di sini]
@@ -97,23 +119,15 @@ JUDUL: [judul di sini]
 
 [dst...]`;
 
-        const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: "google/gemini-2.5-flash",
-            messages: [{ role: "user", content: domesticPrompt }],
-            max_tokens: 1200,
-          }),
-        });
+        const aiText = await callAI(LOVABLE_API_KEY, domesticPrompt, 1200);
+        let dailyTitle = `Rekap Berita Domestik ${tanggalFormatted}`;
+        let dailySummary = flashArticles.map(a => `${a.title} (${a.source})`).join(". ");
 
-        if (!aiResponse.ok) throw new Error(`AI error ${aiResponse.status}: ${await aiResponse.text()}`);
-
-        const aiData = await aiResponse.json();
-        const aiText = aiData.choices[0].message.content.trim();
-        const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
-        const dailyTitle = titleMatch ? titleMatch[1].trim() : `Rekap Berita Domestik ${tanggalFormatted}`;
-        const dailySummary = aiText.replace(/JUDUL:.*\n?/, "").trim();
+        if (aiText) {
+          const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
+          dailyTitle = titleMatch ? titleMatch[1].trim() : dailyTitle;
+          dailySummary = aiText.replace(/JUDUL:.*\n?/, "").trim() || dailySummary;
+        }
 
         const { error: insertError } = await supabase.from("daily_summaries").insert({
           summary_date: dateStr,
@@ -127,7 +141,6 @@ JUDUL: [judul di sini]
 
         if (insertError) throw insertError;
 
-        // Hapus artikel domestik dari tanggal tersebut
         const allIds = domesticArticles?.map(a => a.id) || [];
         if (allIds.length > 0) {
           await supabase.from("news").delete().in("id", allIds);
@@ -178,7 +191,7 @@ JUDUL: [judul di sini]
           `[BERITA ${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 200) || ""}`
         ).join("\n\n");
 
-        const globalPrompt = `Kamu adalah analis ekonomi global. Berikut adalah rekap seluruh berita ekonomi internasional yang terbit pada tanggal ${tanggalFormatted}:
+        const globalPrompt = `Kamu adalah analis ekonomi global. Berikut adalah rekap berita ekonomi internasional pada tanggal ${tanggalFormatted}:
 
 DAFTAR BERITA GLOBAL:
 ${globalContext}
@@ -186,8 +199,8 @@ ${globalContext}
 Total: ${globalFlash.length} berita global.
 
 Tugas kamu:
-1. Buat JUDUL ringkasan harian global yang informatif dan padat (maks 90 karakter), tanpa tanda kutip
-2. Buat NARASI ringkasan dalam 3-5 paragraf singkat yang merangkum tema-tema utama hari ini di pasar global. Setiap paragraf fokus pada satu tema/wilayah. Gunakan bahasa Indonesia profesional.
+1. Buat JUDUL ringkasan harian global (maks 90 karakter), tanpa tanda kutip
+2. Buat NARASI ringkasan dalam 3-5 paragraf singkat.
 
 Format output HARUS PERSIS seperti ini:
 JUDUL: [judul di sini]
@@ -197,23 +210,15 @@ JUDUL: [judul di sini]
 
 [dst...]`;
 
-        const aiGlobResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: "google/gemini-2.5-flash",
-            messages: [{ role: "user", content: globalPrompt }],
-            max_tokens: 1000,
-          }),
-        });
+        const aiGlobText = await callAI(LOVABLE_API_KEY, globalPrompt, 1000);
+        let globalTitle = `Rekap Berita Global ${tanggalFormatted}`;
+        let globalSummary = globalFlash.map(a => `${a.title} (${a.source})`).join(". ");
 
-        if (!aiGlobResponse.ok) throw new Error(`AI global error ${aiGlobResponse.status}: ${await aiGlobResponse.text()}`);
-
-        const aiGlobData = await aiGlobResponse.json();
-        const aiGlobText = aiGlobData.choices[0].message.content.trim();
-        const globTitleMatch = aiGlobText.match(/JUDUL:\s*(.+)/);
-        const globalTitle = globTitleMatch ? globTitleMatch[1].trim() : `Rekap Berita Global ${tanggalFormatted}`;
-        const globalSummary = aiGlobText.replace(/JUDUL:.*\n?/, "").trim();
+        if (aiGlobText) {
+          const globTitleMatch = aiGlobText.match(/JUDUL:\s*(.+)/);
+          globalTitle = globTitleMatch ? globTitleMatch[1].trim() : globalTitle;
+          globalSummary = aiGlobText.replace(/JUDUL:.*\n?/, "").trim() || globalSummary;
+        }
 
         const { error: globInsertError } = await supabase.from("daily_summaries").insert({
           summary_date: dateStr,
@@ -266,7 +271,7 @@ JUDUL: [judul di sini]
           `[BERITA ${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 200) || ""}`
         ).join("\n\n");
 
-        const cryptoPrompt = `Kamu adalah analis kripto dan blockchain. Berikut adalah rekap seluruh berita kripto yang terbit pada tanggal ${tanggalFormatted}:
+        const cryptoPrompt = `Kamu adalah analis kripto dan blockchain. Berikut adalah rekap berita kripto pada tanggal ${tanggalFormatted}:
 
 DAFTAR BERITA KRIPTO:
 ${cryptoContext}
@@ -274,8 +279,8 @@ ${cryptoContext}
 Total: ${cryptoArticles.length} berita kripto.
 
 Tugas kamu:
-1. Buat JUDUL ringkasan harian kripto yang informatif dan padat (maks 90 karakter), tanpa tanda kutip
-2. Buat NARASI ringkasan dalam 3-5 paragraf singkat yang merangkum tema-tema utama hari ini di pasar kripto. Setiap paragraf fokus pada satu aset/tema (BTC, ETH, DeFi, regulasi, dll). Gunakan bahasa Indonesia profesional. Sertakan angka atau persentase jika tersedia.
+1. Buat JUDUL ringkasan harian kripto (maks 90 karakter), tanpa tanda kutip
+2. Buat NARASI ringkasan dalam 3-5 paragraf singkat.
 
 Format output HARUS PERSIS seperti ini:
 JUDUL: [judul di sini]
@@ -285,23 +290,15 @@ JUDUL: [judul di sini]
 
 [dst...]`;
 
-        const aiCryptoResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: "google/gemini-2.5-flash",
-            messages: [{ role: "user", content: cryptoPrompt }],
-            max_tokens: 1000,
-          }),
-        });
+        const aiCryptoText = await callAI(LOVABLE_API_KEY, cryptoPrompt, 1000);
+        let cryptoTitle = `Rekap Kripto ${tanggalFormatted}`;
+        let cryptoSummary = cryptoArticles.map(a => `${a.title} (${a.source})`).join(". ");
 
-        if (!aiCryptoResponse.ok) throw new Error(`AI crypto error ${aiCryptoResponse.status}: ${await aiCryptoResponse.text()}`);
-
-        const aiCryptoData = await aiCryptoResponse.json();
-        const aiCryptoText = aiCryptoData.choices[0].message.content.trim();
-        const cryptoTitleMatch = aiCryptoText.match(/JUDUL:\s*(.+)/);
-        const cryptoTitle = cryptoTitleMatch ? cryptoTitleMatch[1].trim() : `Rekap Kripto ${tanggalFormatted}`;
-        const cryptoSummary = aiCryptoText.replace(/JUDUL:.*\n?/, "").trim();
+        if (aiCryptoText) {
+          const cryptoTitleMatch = aiCryptoText.match(/JUDUL:\s*(.+)/);
+          cryptoTitle = cryptoTitleMatch ? cryptoTitleMatch[1].trim() : cryptoTitle;
+          cryptoSummary = aiCryptoText.replace(/JUDUL:.*\n?/, "").trim() || cryptoSummary;
+        }
 
         const { error: cryptoInsertError } = await supabase.from("daily_summaries").insert({
           summary_date: dateStr,
@@ -329,79 +326,48 @@ JUDUL: [judul di sini]
     }
 
     // =========================================================
-    // 4. CLEANUP AMAN: Hapus berita kripto lama yang sudah diarsip
+    // 4. CLEANUP AMAN
     // =========================================================
     const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const { data: oldCryptoNews } = await supabase
-      .from("news")
-      .select("id, published_at")
-      .eq("is_crypto", true)
-      .lt("created_at", cutoff24h);
 
-    if (oldCryptoNews && oldCryptoNews.length > 0) {
-      const dateGroups: Record<string, string[]> = {};
-      for (const article of oldCryptoNews) {
-        const pubDate = new Date(article.published_at);
-        pubDate.setUTCHours(pubDate.getUTCHours() + 7);
-        const artDateStr = pubDate.toISOString().split("T")[0];
-        if (!dateGroups[artDateStr]) dateGroups[artDateStr] = [];
-        dateGroups[artDateStr].push(article.id);
-      }
+    for (const cleanupType of [
+      { filter: { is_crypto: true }, summaryType: "crypto" },
+      { filter: { is_global: true }, summaryType: "global" },
+    ]) {
+      const { data: oldNews } = await supabase
+        .from("news")
+        .select("id, published_at")
+        .match(cleanupType.filter)
+        .lt("created_at", cutoff24h);
 
-      let cleanupDeleted = 0;
-      for (const [artDate, ids] of Object.entries(dateGroups)) {
-        const { data: archive } = await supabase
-          .from("daily_summaries")
-          .select("id")
-          .eq("summary_date", artDate)
-          .eq("type", "crypto")
-          .single();
-
-        if (archive) {
-          await supabase.from("news").delete().in("id", ids);
-          cleanupDeleted += ids.length;
+      if (oldNews && oldNews.length > 0) {
+        const dateGroups: Record<string, string[]> = {};
+        for (const article of oldNews) {
+          const pubDate = new Date(article.published_at);
+          pubDate.setUTCHours(pubDate.getUTCHours() + 7);
+          const artDateStr = pubDate.toISOString().split("T")[0];
+          if (!dateGroups[artDateStr]) dateGroups[artDateStr] = [];
+          dateGroups[artDateStr].push(article.id);
         }
-      }
 
-      if (cleanupDeleted > 0) {
-        results.push({ type: "cleanup_crypto", deleted: cleanupDeleted });
-      }
-    }
+        let cleanupDeleted = 0;
+        for (const [artDate, ids] of Object.entries(dateGroups)) {
+          const { data: archive } = await supabase
+            .from("daily_summaries")
+            .select("id")
+            .eq("summary_date", artDate)
+            .eq("type", cleanupType.summaryType)
+            .single();
 
-    // Cleanup global lama yang sudah diarsip
-    const { data: oldGlobalNews } = await supabase
-      .from("news")
-      .select("id, published_at")
-      .eq("is_global", true)
-      .lt("created_at", cutoff24h);
-
-    if (oldGlobalNews && oldGlobalNews.length > 0) {
-      const dateGroups: Record<string, string[]> = {};
-      for (const article of oldGlobalNews) {
-        const pubDate = new Date(article.published_at);
-        pubDate.setUTCHours(pubDate.getUTCHours() + 7);
-        const artDateStr = pubDate.toISOString().split("T")[0];
-        if (!dateGroups[artDateStr]) dateGroups[artDateStr] = [];
-        dateGroups[artDateStr].push(article.id);
-      }
-
-      let cleanupGlobalDeleted = 0;
-      for (const [artDate, ids] of Object.entries(dateGroups)) {
-        const { data: archive } = await supabase
-          .from("daily_summaries")
-          .select("id")
-          .eq("summary_date", artDate)
-          .eq("type", "global")
-          .single();
-
-        if (archive) {
-          await supabase.from("news").delete().in("id", ids);
-          cleanupGlobalDeleted += ids.length;
+          if (archive) {
+            await supabase.from("news").delete().in("id", ids);
+            cleanupDeleted += ids.length;
+          }
         }
-      }
 
-      if (cleanupGlobalDeleted > 0) {
-        results.push({ type: "cleanup_global", deleted: cleanupGlobalDeleted });
+        if (cleanupDeleted > 0) {
+          results.push({ type: `cleanup_${cleanupType.summaryType}`, deleted: cleanupDeleted });
+        }
       }
     }
 

@@ -15,7 +15,8 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Ambil artikel kripto yang belum di-digest dalam 10 menit terakhir
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
+
     const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const { data: articles, error } = await supabase
       .from("news")
@@ -38,53 +39,53 @@ serve(async (req) => {
       `[${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 250) || ""}`
     ).join("\n\n");
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
-
-    const prompt = `Kamu adalah analis kripto. Berikut adalah ${articles.length} berita kripto yang terbit dalam 10 menit terakhir dari berbagai sumber internasional (sudah diterjemahkan ke Bahasa Indonesia):
+    const prompt = `Kamu adalah analis kripto. Berikut adalah ${articles.length} berita kripto yang terbit dalam 10 menit terakhir:
 
 ${articlesContext}
 
 Buat ringkasan "Kilasan Kripto 5 Menit" yang menggabungkan semua berita ini menjadi:
-1. Judul ringkas yang mencerminkan isi keseluruhan (maks 80 karakter), tanpa tanda kutip
+1. Judul ringkas (maks 80 karakter), tanpa tanda kutip
 2. Poin-poin ringkasan (satu poin per berita, fokus pada pergerakan harga, regulasi, dan dampak pasar kripto)
 
-Format output HARUS PERSIS seperti ini (langsung judul lalu poin-poin, tanpa kalimat pengantar apapun):
+Format output HARUS PERSIS seperti ini:
 JUDUL: [judul ringkasan di sini]
 • [Poin berita ringkas (Nama Sumber)]
-• [Poin dari berita 2 dengan nama sumber (Nama Sumber)]
 • [dst...]
 
-Tulis nama sumber dalam tanda kurung di akhir setiap poin, contoh: (CoinDesk), (CoinTelegraph), (Decrypt). Gunakan bahasa Indonesia profesional. Pertahankan nama koin dan istilah teknis (BTC, ETH, DeFi, dll). Setiap poin maksimal 2 kalimat. Tidak perlu kata "sumber" sebelum nama sumber.`;
+Gunakan bahasa Indonesia profesional. Pertahankan istilah teknis (BTC, ETH, DeFi, dll).`;
 
-    const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 800,
-      }),
-    });
+    let digestTitle = `Kilasan ${articles.length} Berita Kripto`;
+    let digestSummary = articles.map(a => `• ${a.title} (${a.source})`).join("\n");
 
-    if (!aiResponse.ok) {
-      const err = await aiResponse.text();
-      throw new Error(`AI error ${aiResponse.status}: ${err}`);
+    // Coba AI, fallback ke daftar judul
+    if (LOVABLE_API_KEY) {
+      try {
+        const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash-lite",
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: 800,
+          }),
+        });
+
+        if (aiRes.ok) {
+          const aiData = await aiRes.json();
+          const aiText = aiData.choices[0].message.content.trim();
+          const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
+          if (titleMatch) digestTitle = titleMatch[1].trim();
+          digestSummary = aiText.replace(/JUDUL:.*\n?/, "").trim() || digestSummary;
+        } else {
+          console.error(`AI failed (${aiRes.status}) for crypto digest`);
+        }
+      } catch (aiErr) {
+        console.error("AI crypto digest error:", aiErr);
+      }
     }
-
-    const aiData = await aiResponse.json();
-    const aiText = aiData.choices[0].message.content.trim();
-
-    const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
-    const digestTitle = titleMatch ? titleMatch[1].trim() : `Kilasan ${articles.length} Berita Kripto`;
-    const digestSummary = aiText.replace(/JUDUL:.*\n?/, "").trim();
 
     const uniqueSources = [...new Set(articles.map(a => a.source))].join(", ");
 
-    // Insert crypto digest — is_digest=true, is_crypto=true
     const { error: insertError } = await supabase.from("news").insert({
       title: digestTitle,
       summary: digestSummary,
@@ -100,14 +101,10 @@ Tulis nama sumber dalam tanda kurung di akhir setiap poin, contoh: (CoinDesk), (
 
     if (insertError) throw insertError;
 
-    // Tandai artikel kripto sebagai sudah di-digest
     const articleIds = articles.map(a => a.id);
-    await supabase
-      .from("news")
-      .update({ digested_at: new Date().toISOString() })
-      .in("id", articleIds);
+    await supabase.from("news").update({ digested_at: new Date().toISOString() }).in("id", articleIds);
 
-    // Kirim digest kripto ke Telegram (fire-and-forget)
+    // Telegram (fire-and-forget)
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     fetch(`${supabaseUrl}/functions/v1/send-to-telegram`, {

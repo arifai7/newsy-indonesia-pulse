@@ -1,11 +1,11 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -21,9 +21,14 @@ Deno.serve(async (req) => {
       });
     }
 
-    const session = new Supabase.ai.Session("google/gemini-2.5-flash-lite");
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      // Tanpa API key, kembalikan teks asli
+      return new Response(JSON.stringify({
+        translations: articles.map(a => ({ id: a.id, title: a.title, summary: a.summary || "" })),
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
-    // Build a compact batch prompt
     const input = articles.map((a, i) =>
       `[${i}] TITLE: ${a.title}\nSUMMARY: ${a.summary || ""}`
     ).join("\n---\n");
@@ -40,26 +45,53 @@ ${input}
 
 IDs in order: ${articles.map(a => a.id).join(", ")}`;
 
-    const output = await session.run(prompt, { stream: false }) as string;
-
-    // Parse JSON from response (handle possible markdown code fences)
-    const clean = output.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-    let translations: Array<{ id: string; title: string; summary: string }> = [];
-
     try {
-      translations = JSON.parse(clean);
-    } catch {
-      // Fallback: return originals if parsing fails
-      translations = articles.map(a => ({
-        id: a.id,
-        title: a.title,
-        summary: a.summary || "",
-      }));
-    }
+      const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${LOVABLE_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "google/gemini-2.5-flash-lite",
+          messages: [{ role: "user", content: prompt }],
+          max_tokens: 2000,
+        }),
+      });
 
-    return new Response(JSON.stringify({ translations }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+      if (!aiRes.ok) {
+        console.error(`AI translate failed: ${aiRes.status}`);
+        // Fallback: kembalikan teks asli
+        return new Response(JSON.stringify({
+          translations: articles.map(a => ({ id: a.id, title: a.title, summary: a.summary || "" })),
+        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      const aiData = await aiRes.json();
+      const output = aiData.choices[0].message.content.trim();
+
+      const clean = output.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+      let translations: Array<{ id: string; title: string; summary: string }> = [];
+
+      try {
+        translations = JSON.parse(clean);
+      } catch {
+        translations = articles.map(a => ({
+          id: a.id,
+          title: a.title,
+          summary: a.summary || "",
+        }));
+      }
+
+      return new Response(JSON.stringify({ translations }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (aiErr) {
+      console.error("AI translate error:", aiErr);
+      return new Response(JSON.stringify({
+        translations: articles.map(a => ({ id: a.id, title: a.title, summary: a.summary || "" })),
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
   } catch (err) {
     console.error("translate-news error:", err);
     return new Response(JSON.stringify({ error: String(err) }), {
