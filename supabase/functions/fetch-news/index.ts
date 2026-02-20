@@ -39,6 +39,8 @@ function detectCategory(title: string, content: string): string {
   return "Makro";
 }
 
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (geminiKey) {
@@ -207,7 +209,8 @@ serve(async (req) => {
           const category = detectCategory(item.title, item.description);
           const pubDate = new Date(item.pubDate);
 
-          // Coba AI, fallback gracefully jika gagal (termasuk 402 kredit habis)
+          // Delay antar request AI untuk menghindari rate limit (429)
+          await delay(1500);
           const aiResult = await summarizeWithAI(item.title, item.description);
 
           const { error } = await supabase.from("news").insert({
