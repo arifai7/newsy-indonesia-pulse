@@ -111,36 +111,49 @@ JUDUL_ID: [judul dalam bahasa indonesia]
 • [Poin kedua]
 • [Poin ketiga]`;
 
-  try {
-    const aiRes = await fetch(ai.url, {
-      method: "POST",
-      headers: ai.headers,
-      body: JSON.stringify({
-        model: ai.model,
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 450,
-      }),
-    });
+  const MAX_RETRIES = 3;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const aiRes = await fetch(ai.url, {
+        method: "POST",
+        headers: ai.headers,
+        body: JSON.stringify({
+          model: ai.model,
+          messages: [{ role: "user", content: prompt }],
+          max_tokens: 450,
+        }),
+      });
 
-    if (!aiRes.ok) {
-      console.error(`AI failed (${aiRes.status}) for: ${title}`);
-      return null;
-    }
+      if (aiRes.status === 429) {
+        const backoff = Math.pow(2, attempt + 1) * 3000;
+        console.warn(`AI rate limited (attempt ${attempt + 1}/${MAX_RETRIES + 1}) for: ${title}, waiting ${backoff / 1000}s`);
+        await aiRes.text();
+        if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
+        return null;
+      }
 
-    const aiData = await aiRes.json();
-    const aiText = aiData.choices[0].message.content.trim();
+      if (!aiRes.ok) {
+        console.error(`AI failed (${aiRes.status}) for: ${title}`);
+        await aiRes.text();
+        return null;
+      }
+
+      const aiData = await aiRes.json();
+      const aiText = aiData.choices[0].message.content.trim();
 
     const titleIdMatch = aiText.match(/JUDUL_ID:\s*(.+)/);
     const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");
 
-    return {
-      titleId: titleIdMatch ? titleIdMatch[1].trim() : title,
-      summary: bulletLines || description.slice(0, 300),
-    };
-  } catch (err) {
-    console.error(`AI error for: ${title}`, err);
-    return null;
+      return {
+        titleId: titleIdMatch ? titleIdMatch[1].trim() : title,
+        summary: bulletLines || description.slice(0, 300),
+      };
+    } catch (err) {
+      console.error(`AI error for: ${title}`, err);
+      return null;
+    }
   }
+  return null;
 }
 
 serve(async (req) => {
