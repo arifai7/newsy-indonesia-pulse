@@ -44,20 +44,20 @@ const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const AI_DELAY_MS = 3000; // 3 detik antar request untuk hindari rate limit Gemini
 
 function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
-  const geminiKey = Deno.env.get("GEMINI_API_KEY");
-  if (geminiKey) {
-    return {
-      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
-      model: "gemini-2.5-flash-lite",
-    };
-  }
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
   if (lovableKey) {
     return {
       url: "https://ai.gateway.lovable.dev/v1/chat/completions",
       headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
       model: "google/gemini-2.5-flash-lite",
+    };
+  }
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  if (geminiKey) {
+    return {
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
+      model: "gemini-2.5-flash-lite",
     };
   }
   return null;
