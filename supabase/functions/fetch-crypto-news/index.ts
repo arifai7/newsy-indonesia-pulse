@@ -40,6 +40,8 @@ function parseRSS(xml: string): { title: string; url: string; description: strin
   return items.slice(0, 10);
 }
 
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (geminiKey) {
@@ -156,7 +158,8 @@ serve(async (req) => {
 
         for (const item of newItems) {
           try {
-            // Coba AI, jika gagal (termasuk 402 kredit habis) fallback ke teks asli
+            // Delay antar request AI untuk menghindari rate limit (429)
+            await delay(1500);
             const aiResult = await translateWithAI(item.title, item.description);
 
             const titleId = aiResult?.titleId || item.title;
