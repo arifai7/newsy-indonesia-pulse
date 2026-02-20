@@ -40,6 +40,7 @@ function detectCategory(title: string, content: string): string {
 }
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+const AI_DELAY_MS = 3000;
 
 function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
@@ -210,7 +211,7 @@ serve(async (req) => {
           const pubDate = new Date(item.pubDate);
 
           // Delay antar request AI untuk menghindari rate limit (429)
-          await delay(1500);
+          await delay(AI_DELAY_MS);
           const aiResult = await summarizeWithAI(item.title, item.description);
 
           const { error } = await supabase.from("news").insert({
