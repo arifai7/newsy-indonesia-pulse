@@ -1,4 +1,4 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -68,10 +68,10 @@ function parseRSS(xml: string): { title: string; url: string; description: strin
     }
   }
 
-  return items.slice(0, 8); // max 8 per source
+  return items.slice(0, 8);
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
@@ -80,10 +80,9 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+    // Gunakan Supabase built-in AI — TIDAK melalui Lovable AI gateway
+    const session = new Supabase.ai.Session("google/gemini-2.5-flash-lite");
 
-    // Ambil URL yang sudah ada agar tidak duplikat (48 jam terakhir)
     const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
     const { data: existingNews } = await supabase
       .from("news")
@@ -132,32 +131,24 @@ JUDUL_ID: [judul dalam bahasa indonesia]
 • [Poin kedua]
 • [Poin ketiga]`;
 
-            const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${LOVABLE_API_KEY}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                model: "google/gemini-2.5-flash-lite",
-                messages: [{ role: "user", content: prompt }],
-                max_tokens: 450,
-              }),
-            });
-
-            if (!aiRes.ok) {
-              console.error(`AI translation failed for: ${item.title}`);
-              continue;
+            let aiText: string | null = null;
+            try {
+              const output = await session.run(prompt, { stream: false }) as string;
+              aiText = output?.trim() || null;
+            } catch (aiErr) {
+              console.error(`AI session failed for: ${item.title}`, aiErr);
             }
 
-            const aiData = await aiRes.json();
-            const aiText = aiData.choices[0].message.content.trim();
+            let titleId = item.title;
+            let summary = item.description.slice(0, 300);
 
-            const titleIdMatch = aiText.match(/JUDUL_ID:\s*(.+)/);
-            const titleId = titleIdMatch ? titleIdMatch[1].trim() : item.title;
+            if (aiText) {
+              const titleIdMatch = aiText.match(/JUDUL_ID:\s*(.+)/);
+              titleId = titleIdMatch ? titleIdMatch[1].trim() : item.title;
 
-            const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");
-            const summary = bulletLines || item.description.slice(0, 300);
+              const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");
+              summary = bulletLines || item.description.slice(0, 300);
+            }
 
             const pubDate = new Date(item.pubDate);
             const publishedAt = isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString();
