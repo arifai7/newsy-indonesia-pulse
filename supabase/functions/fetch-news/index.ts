@@ -39,7 +39,30 @@ function detectCategory(title: string, content: string): string {
   return "Makro";
 }
 
-async function summarizeWithAI(apiKey: string, title: string, content: string): Promise<{ summary: string; urgency_score: number } | null> {
+function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  if (geminiKey) {
+    return {
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
+      model: "gemini-2.5-flash-lite",
+    };
+  }
+  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+  if (lovableKey) {
+    return {
+      url: "https://ai.gateway.lovable.dev/v1/chat/completions",
+      headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
+      model: "google/gemini-2.5-flash-lite",
+    };
+  }
+  return null;
+}
+
+async function summarizeWithAI(title: string, content: string): Promise<{ summary: string; urgency_score: number } | null> {
+  const ai = getAIConfig();
+  if (!ai) return null;
+
   const prompt = `Kamu adalah analis ekonomi Indonesia. Evaluasi berita berikut:
 
 Judul: ${title}
@@ -61,14 +84,11 @@ SKOR:[angka]
 • [Poin ketiga]`;
 
   try {
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch(ai.url, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
+      headers: ai.headers,
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-lite",
+        model: ai.model,
         messages: [{ role: "user", content: prompt }],
         max_tokens: 450,
       }),
@@ -140,8 +160,6 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
-
     // --- Rate limiting ---
     const clientIP = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
     const now = new Date();
@@ -190,7 +208,7 @@ serve(async (req) => {
           const pubDate = new Date(item.pubDate);
 
           // Coba AI, fallback gracefully jika gagal (termasuk 402 kredit habis)
-          const aiResult = LOVABLE_API_KEY ? await summarizeWithAI(LOVABLE_API_KEY, item.title, item.description) : null;
+          const aiResult = await summarizeWithAI(item.title, item.description);
 
           const { error } = await supabase.from("news").insert({
             title: item.title,

@@ -40,7 +40,30 @@ function parseRSS(xml: string): { title: string; url: string; description: strin
   return items.slice(0, 10);
 }
 
-async function translateWithAI(apiKey: string, title: string, description: string): Promise<{ titleId: string; category: string; summary: string } | null> {
+function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  if (geminiKey) {
+    return {
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
+      model: "gemini-2.5-flash-lite",
+    };
+  }
+  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+  if (lovableKey) {
+    return {
+      url: "https://ai.gateway.lovable.dev/v1/chat/completions",
+      headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
+      model: "google/gemini-2.5-flash-lite",
+    };
+  }
+  return null;
+}
+
+async function translateWithAI(title: string, description: string): Promise<{ titleId: string; category: string; summary: string } | null> {
+  const ai = getAIConfig();
+  if (!ai) return null;
+
   const prompt = `Kamu adalah analis kripto berbahasa Indonesia. Proses berita kripto berikut:
 
 JUDUL: ${title}
@@ -59,14 +82,11 @@ KATEGORI: [satu kata kategori dari pilihan di atas]
 • [Poin ketiga]`;
 
   try {
-    const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const aiRes = await fetch(ai.url, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
+      headers: ai.headers,
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-lite",
+        model: ai.model,
         messages: [{ role: "user", content: prompt }],
         max_tokens: 500,
       }),
@@ -107,9 +127,7 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
-
-    const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    let totalInserted = 0;
     const { data: existingNews } = await supabase
       .from("news")
       .select("original_url")
@@ -139,7 +157,7 @@ serve(async (req) => {
         for (const item of newItems) {
           try {
             // Coba AI, jika gagal (termasuk 402 kredit habis) fallback ke teks asli
-            const aiResult = LOVABLE_API_KEY ? await translateWithAI(LOVABLE_API_KEY, item.title, item.description) : null;
+            const aiResult = await translateWithAI(item.title, item.description);
 
             const titleId = aiResult?.titleId || item.title;
             const category = aiResult?.category || "Pasar";
