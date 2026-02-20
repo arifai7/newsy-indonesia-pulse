@@ -15,12 +15,10 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
 
-    const since = new Date(Date.now() - 6 * 60 * 1000).toISOString(); // 6 menit buffer
+    const since = new Date(Date.now() - 6 * 60 * 1000).toISOString();
 
-    // Ambil artikel Domestik yang belum di-digest
     const { data: domesticArticles, error: domErr } = await supabase
       .from("news")
       .select("*")
@@ -33,7 +31,6 @@ serve(async (req) => {
 
     if (domErr) throw domErr;
 
-    // Ambil artikel Global yang belum di-digest
     const { data: globalArticles, error: globErr } = await supabase
       .from("news")
       .select("*")
@@ -49,7 +46,6 @@ serve(async (req) => {
     const hasDomestic = domesticArticles && domesticArticles.length >= 2;
     const hasGlobal = globalArticles && globalArticles.length >= 2;
 
-    // Perlu setidaknya satu sumber dengan minimal 2 artikel
     if (!hasDomestic && !hasGlobal) {
       return new Response(JSON.stringify({
         success: true,
@@ -59,9 +55,31 @@ serve(async (req) => {
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // =========================================================
-    // Buat ringkasan per sumber menggunakan AI
-    // =========================================================
+    // Helper untuk panggil AI dengan fallback
+    async function callAI(prompt: string, maxTokens = 500): Promise<string | null> {
+      if (!LOVABLE_API_KEY) return null;
+      try {
+        const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash-lite",
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: maxTokens,
+          }),
+        });
+        if (!res.ok) {
+          console.error(`AI digest call failed: ${res.status}`);
+          return null;
+        }
+        const data = await res.json();
+        return data.choices[0].message.content.trim();
+      } catch (err) {
+        console.error("AI digest error:", err);
+        return null;
+      }
+    }
+
     let domesticSummary = "";
     let globalSummary = "";
     let combinedTitle = "";
@@ -81,21 +99,16 @@ Format output HARUS PERSIS seperti ini (langsung poin-poin, tanpa kalimat pengan
 • [Poin berita ringkas (Nama Sumber)]
 • [dst...]
 
-Tulis nama sumber dalam tanda kurung di akhir setiap poin, contoh: (CNBC Indonesia), (Katadata), (Bloomberg Technoz). Gunakan bahasa Indonesia profesional. Tidak perlu kata "sumber" sebelum nama sumber.`;
+Tulis nama sumber dalam tanda kurung di akhir setiap poin. Gunakan bahasa Indonesia profesional.`;
 
-      const domRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "google/gemini-3-flash-preview",
-          messages: [{ role: "user", content: domPrompt }],
-          max_tokens: 500,
-        }),
-      });
-
-      if (domRes.ok) {
-        const domData = await domRes.json();
-        domesticSummary = domData.choices[0].message.content.trim();
+      const aiResult = await callAI(domPrompt);
+      if (aiResult) {
+        domesticSummary = aiResult;
+      } else {
+        // Fallback: gabungkan summary artikel mentah
+        domesticSummary = domesticArticles!.map(a =>
+          `• ${a.title} (${a.source})`
+        ).join("\n");
       }
     }
 
@@ -114,25 +127,19 @@ Format output HARUS PERSIS seperti ini (langsung poin-poin, tanpa kalimat pengan
 • [Poin berita ringkas (Nama Sumber)]
 • [dst...]
 
-Tulis nama sumber dalam tanda kurung di akhir setiap poin, contoh: (Bloomberg), (Reuters), (WSJ). Gunakan bahasa Indonesia profesional. Tidak perlu kata "sumber" sebelum nama sumber.`;
+Tulis nama sumber dalam tanda kurung di akhir setiap poin. Gunakan bahasa Indonesia profesional.`;
 
-      const globRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "google/gemini-3-flash-preview",
-          messages: [{ role: "user", content: globPrompt }],
-          max_tokens: 500,
-        }),
-      });
-
-      if (globRes.ok) {
-        const globData = await globRes.json();
-        globalSummary = globData.choices[0].message.content.trim();
+      const aiResult = await callAI(globPrompt);
+      if (aiResult) {
+        globalSummary = aiResult;
+      } else {
+        globalSummary = globalArticles!.map(a =>
+          `• ${a.title} (${a.source})`
+        ).join("\n");
       }
     }
 
-    // Buat judul gabungan
+    // Buat judul
     const titleSources: string[] = [];
     if (hasDomestic) titleSources.push("Domestik");
     if (hasGlobal) titleSources.push("Global");
@@ -143,67 +150,30 @@ ${hasGlobal ? `\nGlobal:\n${globalSummary.slice(0, 300)}` : ""}
 
 Hanya tulis judulnya saja, tanpa tanda kutip.`;
 
-    const titleRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash-lite",
-        messages: [{ role: "user", content: titlePrompt }],
-        max_tokens: 100,
-      }),
-    });
+    const titleResult = await callAI(titlePrompt, 100);
+    combinedTitle = titleResult?.replace(/^["']|["']$/g, "") || `Kilasan ${titleSources.join(" & ")} Terkini`;
 
-    if (titleRes.ok) {
-      const titleData = await titleRes.json();
-      combinedTitle = titleData.choices[0].message.content.trim().replace(/^["']|["']$/g, "");
-    }
-
-    if (!combinedTitle) {
-      combinedTitle = `Kilasan ${titleSources.join(" & ")} Terkini`;
-    }
-
-    // Susun summary gabungan dengan penanda seksi
-    const sections: string[] = [];
-    if (hasDomestic && domesticSummary) {
-      sections.push(`DOMESTIK:\n${domesticSummary}`);
-    }
-    if (hasGlobal && globalSummary) {
-      sections.push(`GLOBAL:\n${globalSummary}`);
-    }
-    const combinedSummary = sections.join("\n\nGLOBAL_SECTION_SEPARATOR\n\n").replace("DOMESTIK:\n", "").replace("GLOBAL:\n", "");
-
-    // Susun ulang dengan marker yang benar
     const finalSections: string[] = [];
-    if (hasDomestic && domesticSummary) {
-      finalSections.push(`__DOMESTIK__\n${domesticSummary}`);
-    }
-    if (hasGlobal && globalSummary) {
-      finalSections.push(`__GLOBAL__\n${globalSummary}`);
-    }
+    if (hasDomestic && domesticSummary) finalSections.push(`__DOMESTIK__\n${domesticSummary}`);
+    if (hasGlobal && globalSummary) finalSections.push(`__GLOBAL__\n${globalSummary}`);
     const finalSummary = finalSections.join("\n\n");
 
-    // Batalkan jika tidak ada summary yang berhasil dibuat
     if (!domesticSummary && !globalSummary) {
-      return new Response(JSON.stringify({
-        success: true,
-        message: "AI summary generation failed, digest skipped",
-      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true, message: "No summary content" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    // Sumber unik gabungan
     const allArticles = [...(domesticArticles || []), ...(globalArticles || [])];
     const uniqueSources = [...new Set(allArticles.map(a => a.source))].join(", ");
     const totalCount = allArticles.length;
 
-    // Tentukan kategori dominan
     const categoryCounts: Record<string, number> = {};
     allArticles.forEach(a => { categoryCounts[a.category] = (categoryCounts[a.category] || 0) + 1; });
     const dominantCategory = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "Makro";
 
-    // is_global: true hanya jika digest hanya berisi artikel global (tidak ada domestik)
     const digestIsGlobal = !hasDomestic && hasGlobal;
 
-    // Insert digest gabungan ke tabel news
     const { error: insertError } = await supabase.from("news").insert({
       title: combinedTitle,
       summary: finalSummary,
@@ -220,13 +190,12 @@ Hanya tulis judulnya saja, tanpa tanda kutip.`;
 
     if (insertError) throw insertError;
 
-    // Tandai artikel sebagai sudah di-digest
     const allIds = allArticles.map(a => a.id);
     if (allIds.length > 0) {
       await supabase.from("news").update({ digested_at: new Date().toISOString() }).in("id", allIds);
     }
 
-    // Kirim digest ke Telegram (fire-and-forget)
+    // Telegram (fire-and-forget)
     const timeStr = new Date().toLocaleTimeString("id-ID", {
       hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
     });

@@ -1,4 +1,4 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -47,7 +47,6 @@ function parseRSS(xml: string): { title: string; url: string; description: strin
 
   while ((match = itemRegex.exec(xml)) !== null) {
     const item = match[1];
-
     const titleMatch = item.match(/<title[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/);
     const linkMatch = item.match(/<link[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/link>/) ||
                       item.match(/<guid[^>]*isPermaLink="true"[^>]*>([\s\S]*?)<\/guid>/);
@@ -67,11 +66,61 @@ function parseRSS(xml: string): { title: string; url: string; description: strin
       }
     }
   }
-
   return items.slice(0, 8);
 }
 
-Deno.serve(async (req) => {
+async function translateWithAI(apiKey: string, title: string, description: string): Promise<{ titleId: string; summary: string } | null> {
+  const prompt = `Kamu adalah analis ekonomi global berbahasa Indonesia. Proses berita ekonomi internasional berikut:
+
+JUDUL: ${title}
+DESKRIPSI: ${description || "(tidak ada)"}
+
+Tugas kamu:
+1. Terjemahkan JUDUL ke Bahasa Indonesia yang natural dan profesional. Pertahankan nama perusahaan, mata uang (USD, EUR, dll), angka, dan istilah keuangan dalam bentuk aslinya.
+2. Buat 3 poin ringkasan dalam Bahasa Indonesia profesional. Fokus pada: angka/data konkret, pergerakan pasar, kebijakan ekonomi, atau dampak global.
+
+Format output HARUS PERSIS seperti ini (tanpa teks lain):
+JUDUL_ID: [judul dalam bahasa indonesia]
+• [Poin pertama]
+• [Poin kedua]
+• [Poin ketiga]`;
+
+  try {
+    const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash-lite",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 450,
+      }),
+    });
+
+    if (!aiRes.ok) {
+      console.error(`AI failed (${aiRes.status}) for: ${title}`);
+      return null;
+    }
+
+    const aiData = await aiRes.json();
+    const aiText = aiData.choices[0].message.content.trim();
+
+    const titleIdMatch = aiText.match(/JUDUL_ID:\s*(.+)/);
+    const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");
+
+    return {
+      titleId: titleIdMatch ? titleIdMatch[1].trim() : title,
+      summary: bulletLines || description.slice(0, 300),
+    };
+  } catch (err) {
+    console.error(`AI error for: ${title}`, err);
+    return null;
+  }
+}
+
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
@@ -80,8 +129,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Gunakan Supabase built-in AI — TIDAK melalui Lovable AI gateway
-    const session = new Supabase.ai.Session("google/gemini-2.5-flash-lite");
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
 
     const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
     const { data: existingNews } = await supabase
@@ -91,7 +139,6 @@ Deno.serve(async (req) => {
       .gte("created_at", since);
 
     const existingUrls = new Set((existingNews || []).map(n => n.original_url));
-
     let totalInserted = 0;
 
     for (const rssSource of RSS_SOURCES) {
@@ -109,46 +156,17 @@ Deno.serve(async (req) => {
         const xml = await rssRes.text();
         const items = parseRSS(xml);
         const newItems = items.filter(item => !existingUrls.has(item.url));
-
         if (newItems.length === 0) continue;
 
         for (const item of newItems) {
           try {
             const category = detectGlobalCategory(item.title, item.description);
 
-            const prompt = `Kamu adalah analis ekonomi global berbahasa Indonesia. Proses berita ekonomi internasional berikut:
+            // Coba AI, fallback ke teks asli jika gagal (termasuk 402 kredit habis)
+            const aiResult = LOVABLE_API_KEY ? await translateWithAI(LOVABLE_API_KEY, item.title, item.description) : null;
 
-JUDUL: ${item.title}
-DESKRIPSI: ${item.description || "(tidak ada)"}
-
-Tugas kamu:
-1. Terjemahkan JUDUL ke Bahasa Indonesia yang natural dan profesional. Pertahankan nama perusahaan, mata uang (USD, EUR, dll), angka, dan istilah keuangan dalam bentuk aslinya.
-2. Buat 3 poin ringkasan dalam Bahasa Indonesia profesional. Fokus pada: angka/data konkret, pergerakan pasar, kebijakan ekonomi, atau dampak global.
-
-Format output HARUS PERSIS seperti ini (tanpa teks lain):
-JUDUL_ID: [judul dalam bahasa indonesia]
-• [Poin pertama]
-• [Poin kedua]
-• [Poin ketiga]`;
-
-            let aiText: string | null = null;
-            try {
-              const output = await session.run(prompt, { stream: false }) as string;
-              aiText = output?.trim() || null;
-            } catch (aiErr) {
-              console.error(`AI session failed for: ${item.title}`, aiErr);
-            }
-
-            let titleId = item.title;
-            let summary = item.description.slice(0, 300);
-
-            if (aiText) {
-              const titleIdMatch = aiText.match(/JUDUL_ID:\s*(.+)/);
-              titleId = titleIdMatch ? titleIdMatch[1].trim() : item.title;
-
-              const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");
-              summary = bulletLines || item.description.slice(0, 300);
-            }
+            const titleId = aiResult?.titleId || item.title;
+            const summary = aiResult?.summary || item.description.slice(0, 300);
 
             const pubDate = new Date(item.pubDate);
             const publishedAt = isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString();

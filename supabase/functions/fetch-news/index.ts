@@ -7,20 +7,14 @@ const corsHeaders = {
 };
 
 const RSS_FEEDS = [
-  // CNBC Indonesia
   { url: "https://www.cnbcindonesia.com/rss", source: "CNBC Indonesia" },
   { url: "https://www.cnbcindonesia.com/market/rss", source: "CNBC Indonesia" },
-  // Detik Finance
   { url: "https://finance.detik.com/rss", source: "Detik Finance" },
-  // Bisnis.com
   { url: "https://www.bisnis.com/rss", source: "Bisnis.com" },
   { url: "https://finansial.bisnis.com/rss", source: "Bisnis.com" },
-  // Katadata
   { url: "https://katadata.co.id/rss", source: "Katadata" },
-  // Kontan
   { url: "https://rss.kontan.co.id/news/finansial", source: "Kontan" },
   { url: "https://rss.kontan.co.id/news/investasi", source: "Kontan" },
-  // Bloomberg Technoz
   { url: "https://www.bloombergtechnoz.com/rss", source: "Bloomberg Technoz" },
 ];
 
@@ -45,10 +39,7 @@ function detectCategory(title: string, content: string): string {
   return "Makro";
 }
 
-async function summarizeWithAI(title: string, content: string): Promise<{ summary: string; urgency_score: number }> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
-
+async function summarizeWithAI(apiKey: string, title: string, content: string): Promise<{ summary: string; urgency_score: number } | null> {
   const prompt = `Kamu adalah analis ekonomi Indonesia. Evaluasi berita berikut:
 
 Judul: ${title}
@@ -56,10 +47,10 @@ Konten: ${content.slice(0, 2000)}
 
 Tugas kamu:
 1. Beri SKOR URGENSI 1-10 berdasarkan dampak nyata pada pasar/investor/masyarakat Indonesia:
-   - 9-10: Krisis, perubahan kebijakan besar, guncangan pasar ekstrem (contoh: BI naikan suku bunga, IHSG anjlok >3%)
-   - 7-8: Berita signifikan dengan dampak jelas (contoh: data inflasi rilis, emiten besar IPO, regulasi OJK baru)
+   - 9-10: Krisis, perubahan kebijakan besar, guncangan pasar ekstrem
+   - 7-8: Berita signifikan dengan dampak jelas
    - 5-6: Berita relevan tapi dampak terbatas
-   - 1-4: Berita ringan, opini, atau update rutin tanpa dampak besar
+   - 1-4: Berita ringan, opini, atau update rutin
 
 2. Ringkas menjadi 3 poin singkat dalam bahasa Indonesia profesional. Fokus pada: angka/data konkret, perubahan kebijakan, dampak pasar.
 
@@ -69,37 +60,39 @@ SKOR:[angka]
 • [Poin kedua]
 • [Poin ketiga]`;
 
-  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${LOVABLE_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "google/gemini-3-flash-preview",
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 450,
-    }),
-  });
+  try {
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash-lite",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 450,
+      }),
+    });
 
-  if (!response.ok) {
-    const err = await response.text();
-    throw new Error(`AI error ${response.status}: ${err}`);
+    if (!response.ok) {
+      console.error(`AI error ${response.status} for: ${title}`);
+      return null;
+    }
+
+    const data = await response.json();
+    const raw = data.choices[0].message.content.trim();
+
+    const lines = raw.split("\n");
+    const scoreLine = lines[0] || "";
+    const scoreMatch = scoreLine.match(/SKOR[:\s]*(\d+)/i);
+    const urgency_score = scoreMatch ? Math.min(10, Math.max(1, parseInt(scoreMatch[1]))) : 5;
+    const summary = lines.slice(1).join("\n").trim();
+
+    return { summary, urgency_score };
+  } catch (err) {
+    console.error(`AI error for: ${title}`, err);
+    return null;
   }
-
-  const data = await response.json();
-  const raw = data.choices[0].message.content.trim();
-
-  // Parse score from first line "SKOR:8"
-  const lines = raw.split("\n");
-  const scoreLine = lines[0] || "";
-  const scoreMatch = scoreLine.match(/SKOR[:\s]*(\d+)/i);
-  const urgency_score = scoreMatch ? Math.min(10, Math.max(1, parseInt(scoreMatch[1]))) : 5;
-
-  // Rest is the summary (bullet points)
-  const summary = lines.slice(1).join("\n").trim();
-
-  return { summary, urgency_score };
 }
 
 async function fetchAndParseRSS(feedUrl: string, source: string): Promise<Array<{title: string; link: string; description: string; pubDate: string}>> {
@@ -131,7 +124,7 @@ async function fetchAndParseRSS(feedUrl: string, source: string): Promise<Array<
         });
       }
     }
-    return items.slice(0, 5); // max 5 articles per source
+    return items.slice(0, 5);
   } catch (e) {
     console.error(`Failed to fetch RSS from ${source}:`, e);
     return [];
@@ -147,10 +140,12 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // --- Rate limiting: max 1 call per 5 minutes per IP ---
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
+
+    // --- Rate limiting ---
     const clientIP = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
     const now = new Date();
-    const RATE_LIMIT_MS = 5 * 60 * 1000; // 5 minutes
+    const RATE_LIMIT_MS = 5 * 60 * 1000;
 
     const { data: limitData } = await supabase
       .from("rate_limit")
@@ -163,13 +158,12 @@ serve(async (req) => {
       if (timeSinceLastCall < RATE_LIMIT_MS) {
         const retryAfter = Math.ceil((RATE_LIMIT_MS - timeSinceLastCall) / 1000);
         return new Response(
-          JSON.stringify({ error: "Rate limit exceeded. Please try again later.", retry_after_seconds: retryAfter }),
+          JSON.stringify({ error: "Rate limit exceeded.", retry_after_seconds: retryAfter }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json", "Retry-After": String(retryAfter) } }
         );
       }
     }
 
-    // Update rate limit record
     await supabase.from("rate_limit").upsert({
       ip_address: clientIP,
       last_call: now.toISOString(),
@@ -177,7 +171,6 @@ serve(async (req) => {
       updated_at: now.toISOString(),
     });
 
-    // Get existing URLs to avoid duplicates
     const { data: existingNews } = await supabase
       .from("news")
       .select("original_url")
@@ -196,21 +189,13 @@ serve(async (req) => {
           const category = detectCategory(item.title, item.description);
           const pubDate = new Date(item.pubDate);
 
-          // Try AI summarization, but fallback gracefully if it fails
-          let summary: string | null = null;
-          let urgency_score: number | null = null;
-          try {
-            const aiResult = await summarizeWithAI(item.title, item.description);
-            summary = aiResult.summary;
-            urgency_score = aiResult.urgency_score;
-          } catch (aiErr) {
-            console.warn(`AI summarization failed for "${item.title}", inserting without summary:`, aiErr);
-          }
+          // Coba AI, fallback gracefully jika gagal (termasuk 402 kredit habis)
+          const aiResult = LOVABLE_API_KEY ? await summarizeWithAI(LOVABLE_API_KEY, item.title, item.description) : null;
 
           const { error } = await supabase.from("news").insert({
             title: item.title,
-            summary,
-            urgency_score,
+            summary: aiResult?.summary || null,
+            urgency_score: aiResult?.urgency_score || null,
             original_url: item.link,
             source: feed.source,
             category,
