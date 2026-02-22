@@ -11,13 +11,12 @@ const RSS_SOURCES = [
   { url: "https://feeds.bloomberg.com/economics/news.rss", source: "Bloomberg" },
   { url: "https://feeds.a.dj.com/rss/RSSMarketsMain.xml", source: "WSJ" },
   { url: "https://feeds.a.dj.com/rss/WSJcomUSBusiness.xml", source: "WSJ" },
+  { url: "https://feeds.a.dj.com/rss/RSSWorldNews.xml", source: "WSJ" },
   { url: "https://www.ft.com/rss/home", source: "Financial Times" },
   { url: "https://www.cnbc.com/id/100003114/device/rss/rss.html", source: "CNBC" },
   { url: "https://www.cnbc.com/id/10000664/device/rss/rss.html", source: "CNBC" },
-  { url: "https://feeds.reuters.com/reuters/businessNews", source: "Reuters" },
-  { url: "https://feeds.reuters.com/reuters/MostRead", source: "Reuters" },
-  { url: "https://feeds.reuters.com/reuters/technologyNews", source: "Reuters" },
-  { url: "https://www.caixinglobal.com/rss/", source: "Caixin Global" },
+  { url: "https://www.reutersagency.com/feed/?best-topics=business-finance", source: "Reuters" },
+  { url: "https://www.reutersagency.com/feed/?best-topics=tech", source: "Reuters" },
 ];
 
 const GLOBAL_CATEGORY_KEYWORDS: Record<string, string[]> = {
