@@ -12,9 +12,13 @@ const RSS_FEEDS = [
   { url: "https://finance.detik.com/rss", source: "Detik Finance" },
   { url: "https://www.bisnis.com/rss", source: "Bisnis.com" },
   { url: "https://finansial.bisnis.com/rss", source: "Bisnis.com" },
+  { url: "https://market.bisnis.com/rss", source: "Bisnis.com" },
+  { url: "https://ekonomi.bisnis.com/rss", source: "Bisnis.com" },
   { url: "https://katadata.co.id/rss", source: "Katadata" },
   { url: "https://rss.kontan.co.id/news/finansial", source: "Kontan" },
   { url: "https://rss.kontan.co.id/news/investasi", source: "Kontan" },
+  { url: "https://rss.kontan.co.id/news/ekonomi", source: "Kontan" },
+  { url: "https://rss.kontan.co.id/news/pasar-modal", source: "Kontan" },
   { url: "https://www.bloombergtechnoz.com/rss", source: "Bloomberg Technoz" },
 ];
 
