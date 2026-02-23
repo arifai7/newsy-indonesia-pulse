@@ -41,7 +41,24 @@ function parseRSS(xml: string): { title: string; url: string; description: strin
 }
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const AI_DELAY_MS = 3000; // 3 detik antar request untuk hindari rate limit Gemini
+const AI_DELAY_MS = 3000;
+
+// Fallback terjemahan gratis tanpa AI (MyMemory API)
+async function simpleTranslate(text: string): Promise<string> {
+  try {
+    const res = await fetch(
+      `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 500))}&langpair=en|id`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!res.ok) return text;
+    const data = await res.json();
+    const translated = data?.responseData?.translatedText;
+    if (translated && !translated.includes("MYMEMORY WARNING")) return translated;
+    return text;
+  } catch {
+    return text;
+  }
+}
 
 function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
@@ -176,9 +193,17 @@ serve(async (req) => {
             await delay(AI_DELAY_MS);
             const aiResult = await translateWithAI(item.title, item.description);
 
-            const titleId = aiResult?.titleId || item.title;
+            let titleId = aiResult?.titleId || null;
             const category = aiResult?.category || "Pasar";
-            const descId = aiResult?.summary || item.description.slice(0, 300);
+            let descId = aiResult?.summary || null;
+
+            // Fallback: terjemahkan judul & deskripsi tanpa AI
+            if (!titleId) {
+              titleId = await simpleTranslate(item.title);
+            }
+            if (!descId) {
+              descId = await simpleTranslate(item.description.slice(0, 300));
+            }
 
             const pubDate = new Date(item.pubDate);
             const publishedAt = isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString();
