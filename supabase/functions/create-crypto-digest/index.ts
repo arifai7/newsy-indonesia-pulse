@@ -33,6 +33,16 @@ function getAllAIProviders(): AIProvider[] {
   return providers;
 }
 
+// Clean AI output: strip bold/italic markdown and preamble
+function cleanAIOutput(text: string): string {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/^.*?(JUDUL:|•)/m, "$1")  // remove preamble before JUDUL: or first bullet
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 async function callAIWithFallback(prompt: string, maxTokens: number): Promise<string | null> {
   const providers = getAllAIProviders();
   for (const provider of providers) {
@@ -108,24 +118,28 @@ serve(async (req) => {
       `[${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 250) || ""}`
     ).join("\n\n");
 
-    const prompt = `Kamu adalah EDITOR SENIOR media kripto terkemuka, setara CoinDesk atau The Block versi Indonesia.
+    const prompt = `Kamu adalah EDITOR SENIOR media kripto terkemuka Indonesia.
 
 Berikut ${articles.length} berita kripto terbaru:
 
 ${articlesContext}
 
-Buat KILASAN KRIPTO yang komprehensif:
-1. JUDUL: ringkas, informatif, maks 80 karakter. Harus menggambarkan TEMA UTAMA dari semua berita (misal: "BTC Rally ke $96K di Tengah Lonjakan Volume ETF dan Tekanan Regulasi EU"). JANGAN judul generik seperti "Perkembangan Kripto Terkini". Tanpa tanda kutip.
-2. POIN-POIN: satu poin per berita. Setiap poin harus:
-   - Mengandung FAKTA KONKRET (harga, persentase, volume, nama proyek)
-   - Menjelaskan DAMPAK terhadap pasar
-   - Pertahankan istilah teknis (BTC, ETH, DeFi, TVL, dll)
-   - Sertakan nama sumber di akhir poin
+TUGAS: Buat kilasan kripto.
 
-Format output HARUS PERSIS:
-JUDUL: [judul di sini]
-• [Poin berita dengan data konkret (Nama Sumber)]
-• [dst...]`;
+JUDUL: ringkas, informatif, maks 80 karakter, gambarkan TEMA UTAMA. JANGAN judul generik. Tanpa tanda kutip.
+
+POIN-POIN: satu poin per berita. ATURAN KETAT:
+- Setiap poin MAKSIMAL 2 kalimat pendek. Ringkas tapi komprehensif.
+- Sebutkan fakta konkret (harga, persentase, nama proyek) secukupnya.
+- DILARANG pakai format bold (**), italic, atau markdown apapun.
+- DILARANG menulis kalimat pengantar seperti "Tentu", "Berikut", "Ini draf", dll.
+- Sertakan nama sumber dalam kurung di akhir poin, setelah titik.
+- Langsung mulai dari "JUDUL:" tanpa basa-basi.
+
+Contoh format yang benar:
+JUDUL: BTC Rally ke $96K di Tengah Lonjakan Volume ETF
+• Transaksi repo tokenisasi perdana berpotensi membebaskan aset $300 triliun untuk utilitas blockchain. (CoinDesk)
+• Cipher Digital beralih dari mining BTC ke HPC, saham anjlok 10% karena EPS meleset estimasi. (CoinDesk)`;
 
     let digestTitle = `Kilasan ${articles.length} Berita Kripto`;
     let digestSummary = articles.map(a => `• ${a.title} (${a.source})`).join("\n");
@@ -133,9 +147,10 @@ JUDUL: [judul di sini]
     // Try AI with automatic provider fallback
     const aiResult = await callAIWithFallback(prompt, 800);
     if (aiResult) {
-      const titleMatch = aiResult.match(/JUDUL:\s*(.+)/);
+      const cleaned = cleanAIOutput(aiResult);
+      const titleMatch = cleaned.match(/JUDUL:\s*(.+)/);
       if (titleMatch) digestTitle = titleMatch[1].trim();
-      digestSummary = aiResult.replace(/JUDUL:.*\n?/, "").trim() || digestSummary;
+      digestSummary = cleaned.replace(/JUDUL:.*\n?/, "").trim() || digestSummary;
     }
 
     const uniqueSources = [...new Set(articles.map(a => a.source))].join(", ");
