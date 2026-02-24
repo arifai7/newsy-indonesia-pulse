@@ -44,7 +44,6 @@ function detectCategory(title: string, content: string): string {
 }
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const AI_DELAY_MS = 3000;
 
 function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
@@ -66,31 +65,37 @@ function getAIConfig(): { url: string; headers: Record<string, string>; model: s
   return null;
 }
 
-async function summarizeWithAI(title: string, content: string): Promise<{ summary: string; urgency_score: number } | null> {
+interface ArticleInput { idx: number; title: string; content: string }
+interface AIResult { idx: number; summary: string; urgency_score: number }
+
+/**
+ * Batch summarize: send up to 10 articles in ONE AI call.
+ * Returns results keyed by idx.
+ */
+async function batchSummarize(articles: ArticleInput[]): Promise<Map<number, AIResult>> {
+  const results = new Map<number, AIResult>();
+  if (articles.length === 0) return results;
+
   const ai = getAIConfig();
-  if (!ai) return null;
+  if (!ai) return results;
 
-  const prompt = `Kamu adalah analis ekonomi Indonesia. Evaluasi berita berikut:
+  const input = articles.map(a =>
+    `[${a.idx}] JUDUL: ${a.title}\nKONTEN: ${a.content.slice(0, 800)}`
+  ).join("\n---\n");
 
-Judul: ${title}
-Konten: ${content.slice(0, 2000)}
+  const prompt = `Kamu adalah analis ekonomi Indonesia. Evaluasi ${articles.length} berita berikut secara BATCH.
 
-Tugas kamu:
-1. Beri SKOR URGENSI 1-10 berdasarkan dampak nyata pada pasar/investor/masyarakat Indonesia:
-   - 9-10: Krisis, perubahan kebijakan besar, guncangan pasar ekstrem
-   - 7-8: Berita signifikan dengan dampak jelas
-   - 5-6: Berita relevan tapi dampak terbatas
-   - 1-4: Berita ringan, opini, atau update rutin
+Untuk SETIAP berita, berikan:
+1. SKOR URGENSI 1-10 (9-10: krisis/guncangan pasar, 7-8: signifikan, 5-6: relevan tapi terbatas, 1-4: ringan/rutin)
+2. Ringkasan 3 poin singkat dalam bahasa Indonesia profesional. Fokus pada angka/data, perubahan kebijakan, dampak pasar.
 
-2. Ringkas menjadi 3 poin singkat dalam bahasa Indonesia profesional. Fokus pada: angka/data konkret, perubahan kebijakan, dampak pasar.
+Format output HARUS berupa JSON array TANPA teks lain:
+[{"idx":0,"score":7,"summary":"• Poin 1\\n• Poin 2\\n• Poin 3"},...]
 
-Format output HARUS PERSIS seperti ini (tanpa teks lain):
-SKOR:[angka]
-• [Poin pertama]
-• [Poin kedua]
-• [Poin ketiga]`;
+Berita:
+${input}`;
 
-  const MAX_RETRIES = 3;
+  const MAX_RETRIES = 2;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
       const response = await fetch(ai.url, {
@@ -99,40 +104,47 @@ SKOR:[angka]
         body: JSON.stringify({
           model: ai.model,
           messages: [{ role: "user", content: prompt }],
-          max_tokens: 450,
+          max_tokens: 300 * articles.length,
         }),
       });
 
       if (response.status === 429) {
-        const backoff = Math.pow(2, attempt + 1) * 3000;
-        console.warn(`AI rate limited (attempt ${attempt + 1}/${MAX_RETRIES + 1}) for: ${title}, waiting ${backoff / 1000}s`);
+        const backoff = Math.pow(2, attempt + 1) * 5000;
+        console.warn(`AI rate limited (batch, attempt ${attempt + 1}), waiting ${backoff / 1000}s`);
         await response.text();
         if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
-        return null;
+        return results;
       }
 
       if (!response.ok) {
-        console.error(`AI error ${response.status} for: ${title}`);
+        console.error(`AI batch error: ${response.status}`);
         await response.text();
-        return null;
+        return results;
       }
 
       const data = await response.json();
       const raw = data.choices[0].message.content.trim();
+      const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
 
-    const lines = raw.split("\n");
-    const scoreLine = lines[0] || "";
-    const scoreMatch = scoreLine.match(/SKOR[:\s]*(\d+)/i);
-    const urgency_score = scoreMatch ? Math.min(10, Math.max(1, parseInt(scoreMatch[1]))) : 5;
-    const summary = lines.slice(1).join("\n").trim();
-
-      return { summary, urgency_score };
+      try {
+        const parsed: Array<{ idx: number; score: number; summary: string }> = JSON.parse(clean);
+        for (const item of parsed) {
+          results.set(item.idx, {
+            idx: item.idx,
+            summary: item.summary,
+            urgency_score: Math.min(10, Math.max(1, item.score || 5)),
+          });
+        }
+      } catch {
+        console.error("Failed to parse batch AI response");
+      }
+      return results;
     } catch (err) {
-      console.error(`AI error for: ${title}`, err);
-      return null;
+      console.error("AI batch error:", err);
+      return results;
     }
   }
-  return null;
+  return results;
 }
 
 async function fetchAndParseRSS(feedUrl: string, source: string): Promise<Array<{title: string; link: string; description: string; pubDate: string}>> {
@@ -215,40 +227,62 @@ serve(async (req) => {
       .gte("published_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
 
     const existingUrls = new Set(existingNews?.map(n => n.original_url) || []);
-    let inserted = 0;
+
+    // Phase 1: Collect all new articles from all feeds
+    const newArticles: Array<{ title: string; link: string; description: string; pubDate: string; source: string; category: string }> = [];
 
     for (const feed of RSS_FEEDS) {
       const items = await fetchAndParseRSS(feed.url, feed.source);
-
       for (const item of items) {
         if (existingUrls.has(item.link)) continue;
+        existingUrls.add(item.link); // prevent duplicates within this run
+        const category = detectCategory(item.title, item.description);
+        newArticles.push({ ...item, source: feed.source, category });
+      }
+    }
 
-        try {
-          const category = detectCategory(item.title, item.description);
-          const pubDate = new Date(item.pubDate);
+    if (newArticles.length === 0) {
+      return new Response(JSON.stringify({ success: true, inserted: 0 }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
-          // Delay antar request AI untuk menghindari rate limit (429)
-          await delay(AI_DELAY_MS);
-          const aiResult = await summarizeWithAI(item.title, item.description);
+    // Phase 2: Batch AI summarization — 1 AI call per batch of 10
+    const BATCH_SIZE = 10;
+    let inserted = 0;
 
-          const { error } = await supabase.from("news").insert({
-            title: item.title,
-            summary: aiResult?.summary || null,
-            urgency_score: aiResult?.urgency_score || null,
-            original_url: item.link,
-            source: feed.source,
-            category,
-            published_at: isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString(),
-            raw_content: item.description,
-          });
+    for (let batchStart = 0; batchStart < newArticles.length; batchStart += BATCH_SIZE) {
+      const batch = newArticles.slice(batchStart, batchStart + BATCH_SIZE);
+      const aiInput: ArticleInput[] = batch.map((a, i) => ({
+        idx: i,
+        title: a.title,
+        content: a.description,
+      }));
 
-          if (!error) {
-            existingUrls.add(item.link);
-            inserted++;
-          }
-        } catch (e) {
-          console.error("Error processing article:", e);
-        }
+      const aiResults = await batchSummarize(aiInput);
+
+      for (let i = 0; i < batch.length; i++) {
+        const article = batch[i];
+        const aiResult = aiResults.get(i);
+        const pubDate = new Date(article.pubDate);
+
+        const { error } = await supabase.from("news").insert({
+          title: article.title,
+          summary: aiResult?.summary || null,
+          urgency_score: aiResult?.urgency_score || null,
+          original_url: article.link,
+          source: article.source,
+          category: article.category,
+          published_at: isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString(),
+          raw_content: article.description,
+        });
+
+        if (!error) inserted++;
+      }
+
+      // Delay between batches to respect rate limits
+      if (batchStart + BATCH_SIZE < newArticles.length) {
+        await delay(8000);
       }
     }
 
