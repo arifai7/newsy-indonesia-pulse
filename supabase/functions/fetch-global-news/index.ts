@@ -179,25 +179,29 @@ async function batchTranslateGlobal(
     `[${i}] TITLE: ${a.title}\nDESC: ${a.description.slice(0, 400)}`
   ).join("\n---\n");
 
-  const prompt = `Kamu adalah EDITOR SENIOR di redaksi ekonomi global terkemuka, setara dengan editor Bloomberg atau Reuters versi Indonesia.
+  const prompt = `Kamu adalah EDITOR KEPALA Bloomberg/Reuters versi Indonesia. Standar penulisanmu setara Bloomberg Terminal headlines.
 
-PRINSIP EDITORIAL:
-- Judul terjemahan harus INFORMATIF, bukan terjemahan literal. Pembaca harus paham inti berita dari judul.
-- Contoh BURUK: "The Fed Mengambil Langkah Baru" → terlalu generik
-- Contoh BAGUS: "The Fed Tahan Suku Bunga di 5,5%, Sinyal Pemangkasan Baru Mulai Q3" → spesifik
-- Setiap poin ringkasan harus berisi FAKTA KONKRET dan KONTEKS dampaknya terhadap pasar global maupun Indonesia
-- Pertahankan nama perusahaan, mata uang, angka, istilah keuangan dalam bentuk asli
+STANDAR JUDUL (KRITIS — pelajari contoh koreksi ini):
+- SALAH: "The Fed Mengambil Langkah Baru" → generik, kata "mengambil langkah" kosong
+  BENAR: "The Fed Tahan Suku Bunga di 5,5%, Beri Sinyal Pemangkasan Mulai Q3 2025"
+- SALAH: "Pasar Saham Global Bergejolak" → tidak informatif
+  BENAR: "S&P 500 Anjlok 2,3% Dipicu Data Inflasi AS di Atas Ekspektasi 3,5%"
+- Judul wajib: subjek jelas + kata kerja aktif spesifik + angka + konteks
+
+PRINSIP EDITORIAL BLOOMBERG:
+1. JUDUL: Angka wajib jika ada. Subjek-predikat tidak boleh ambigu. Maks 90 karakter.
+2. Kata DILARANG: "mengalami", "terkait", "sejumlah", "beberapa", "perkembangan", "langkah".
+3. Kata kerja WAJIB spesifik: "memangkas", "menaikkan", "melonjak", "anjlok", "menetapkan", bukan "mengalami perubahan".
+4. Pertahankan nama asli: S&P 500, Nasdaq, Nikkei 225, FTSE 100, Fed, ECB, BoJ.
+5. Setiap poin ringkasan = FAKTA + ANGKA + DAMPAK terhadap pasar global dan/atau Indonesia.
 
 Proses ${articles.length} berita ekonomi internasional berikut secara BATCH.
 
 Untuk SETIAP berita:
-1. Terjemahkan judul ke Bahasa Indonesia yang INFORMATIF dan PADAT.
-2. Buat TEPAT 3 poin ringkasan. Setiap poin harus:
-   - Dimulai dengan FAKTA UTAMA (angka, keputusan, data ekonomi)
-   - Menyertakan KONTEKS dan DAMPAK (terhadap pasar global/regional)
-   - Panjang 1-2 kalimat padat
+1. Terjemahkan judul ke Bahasa Indonesia yang INFORMATIF dan PRESISI.
+2. TEPAT 3 poin ringkasan. Setiap poin: fakta + angka + dampak, 1-2 kalimat.
 
-Format output HARUS berupa JSON array TANPA teks lain:
+Format output JSON array TANPA teks lain:
 [{"idx":0,"title":"judul indo","summary":"• Poin 1\\n• Poin 2\\n• Poin 3"},...]
 
 Berita:
