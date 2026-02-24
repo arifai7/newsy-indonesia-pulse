@@ -6,49 +6,85 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+interface AIProvider { url: string; headers: Record<string, string>; model: string; name: string }
+
+function getAllAIProviders(): AIProvider[] {
+  const providers: AIProvider[] = [];
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
   if (lovableKey) {
-    return {
+    providers.push({
+      name: "Lovable",
       url: "https://ai.gateway.lovable.dev/v1/chat/completions",
       headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
       model: "google/gemini-2.5-flash-lite",
-    };
+    });
   }
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (geminiKey) {
-    return {
+    providers.push({
+      name: "Gemini",
       url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
       model: "gemini-2.5-flash-lite",
-    };
+    });
+  }
+  return providers;
+}
+
+async function callAI(prompt: string, maxTokens = 1000): Promise<string | null> {
+  const providers = getAllAIProviders();
+  for (const provider of providers) {
+    const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const res = await fetch(provider.url, {
+          method: "POST",
+          headers: provider.headers,
+          body: JSON.stringify({
+            model: provider.model,
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: maxTokens,
+          }),
+        });
+        if (res.status === 402) {
+          console.warn(`${provider.name} returned 402, trying next...`);
+          await res.text(); break;
+        }
+        if (res.status === 429) {
+          const backoff = Math.pow(2, attempt + 1) * 5000;
+          console.warn(`${provider.name} rate limited, waiting ${backoff / 1000}s`);
+          await res.text();
+          if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
+          break;
+        }
+        if (!res.ok) {
+          console.error(`${provider.name} error: ${res.status}`);
+          await res.text(); break;
+        }
+        const data = await res.json();
+        console.log(`Daily summary AI succeeded via ${provider.name}`);
+        return data.choices[0].message.content.trim();
+      } catch (err) {
+        console.error(`${provider.name} error:`, err);
+        break;
+      }
+    }
   }
   return null;
 }
 
-async function callAI(prompt: string, maxTokens = 1000): Promise<string | null> {
-  const ai = getAIConfig();
-  if (!ai) return null;
-  try {
-    const res = await fetch(ai.url, {
-      method: "POST",
-      headers: ai.headers,
-      body: JSON.stringify({
-        model: ai.model,
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: maxTokens,
-      }),
-    });
-    if (!res.ok) {
-      console.error(`AI daily summary call failed: ${res.status}`);
-      return null;
-    }
-    const data = await res.json();
-    return data.choices[0].message.content.trim();
-  } catch (err) {
-    console.error("AI daily summary error:", err);
-    return null;
-  }
+/** Strip AI preamble text before JUDUL: marker */
+function cleanAIOutput(raw: string): { title: string | null; body: string } {
+  let text = raw;
+  const judulIdx = text.indexOf("JUDUL:");
+  if (judulIdx > 0) text = text.substring(judulIdx);
+  text = text.replace(/---\n?/g, "").replace(/\*\*/g, "").trim();
+  const titleMatch = text.match(/JUDUL:\s*(.+)/);
+  const title = titleMatch ? titleMatch[1].trim().replace(/\*+$/g, "") : null;
+  const body = text.replace(/JUDUL:.*\n?/, "").trim();
+  return { title, body };
 }
 
 serve(async (req) => {
@@ -149,9 +185,9 @@ JUDUL: [judul di sini]
         let dailySummary = flashArticles.map(a => `${a.title} (${a.source})`).join(". ");
 
         if (aiText) {
-          const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
-          dailyTitle = titleMatch ? titleMatch[1].trim() : dailyTitle;
-          dailySummary = aiText.replace(/JUDUL:.*\n?/, "").trim() || dailySummary;
+          const parsed = cleanAIOutput(aiText);
+          if (parsed.title) dailyTitle = parsed.title;
+          if (parsed.body) dailySummary = parsed.body;
         }
 
         const { error: insertError } = await supabase.from("daily_summaries").insert({
@@ -244,9 +280,9 @@ JUDUL: [judul di sini]
         let globalSummary = globalFlash.map(a => `${a.title} (${a.source})`).join(". ");
 
         if (aiGlobText) {
-          const globTitleMatch = aiGlobText.match(/JUDUL:\s*(.+)/);
-          globalTitle = globTitleMatch ? globTitleMatch[1].trim() : globalTitle;
-          globalSummary = aiGlobText.replace(/JUDUL:.*\n?/, "").trim() || globalSummary;
+          const parsed = cleanAIOutput(aiGlobText);
+          if (parsed.title) globalTitle = parsed.title;
+          if (parsed.body) globalSummary = parsed.body;
         }
 
         const { error: globInsertError } = await supabase.from("daily_summaries").insert({
@@ -328,9 +364,9 @@ JUDUL: [judul di sini]
         let cryptoSummary = cryptoArticles.map(a => `${a.title} (${a.source})`).join(". ");
 
         if (aiCryptoText) {
-          const cryptoTitleMatch = aiCryptoText.match(/JUDUL:\s*(.+)/);
-          cryptoTitle = cryptoTitleMatch ? cryptoTitleMatch[1].trim() : cryptoTitle;
-          cryptoSummary = aiCryptoText.replace(/JUDUL:.*\n?/, "").trim() || cryptoSummary;
+          const parsed = cleanAIOutput(aiCryptoText);
+          if (parsed.title) cryptoTitle = parsed.title;
+          if (parsed.body) cryptoSummary = parsed.body;
         }
 
         const { error: cryptoInsertError } = await supabase.from("daily_summaries").insert({
