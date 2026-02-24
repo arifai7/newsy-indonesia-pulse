@@ -6,22 +6,73 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+interface AIProvider { url: string; headers: Record<string, string>; model: string; name: string }
+
+function getAllAIProviders(): AIProvider[] {
+  const providers: AIProvider[] = [];
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
   if (lovableKey) {
-    return {
+    providers.push({
+      name: "Lovable",
       url: "https://ai.gateway.lovable.dev/v1/chat/completions",
       headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
       model: "google/gemini-2.5-flash-lite",
-    };
+    });
   }
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (geminiKey) {
-    return {
+    providers.push({
+      name: "Gemini",
       url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
       model: "gemini-2.5-flash-lite",
-    };
+    });
+  }
+  return providers;
+}
+
+async function callAIWithFallback(prompt: string, maxTokens: number): Promise<string | null> {
+  const providers = getAllAIProviders();
+  for (const provider of providers) {
+    const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const res = await fetch(provider.url, {
+          method: "POST",
+          headers: provider.headers,
+          body: JSON.stringify({
+            model: provider.model,
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: maxTokens,
+          }),
+        });
+        if (res.status === 402) {
+          console.warn(`${provider.name} returned 402, trying next provider...`);
+          await res.text();
+          break;
+        }
+        if (res.status === 429) {
+          const backoff = Math.pow(2, attempt + 1) * 5000;
+          console.warn(`${provider.name} rate limited, waiting ${backoff / 1000}s`);
+          await res.text();
+          if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
+          break;
+        }
+        if (!res.ok) {
+          console.error(`${provider.name} error: ${res.status}`);
+          await res.text();
+          break;
+        }
+        const data = await res.json();
+        console.log(`Crypto digest AI succeeded via ${provider.name}`);
+        return data.choices[0].message.content.trim();
+      } catch (err) {
+        console.error(`${provider.name} fetch error:`, err);
+        break;
+      }
+    }
   }
   return null;
 }
@@ -75,32 +126,12 @@ Gunakan bahasa Indonesia profesional. Pertahankan istilah teknis (BTC, ETH, DeFi
     let digestTitle = `Kilasan ${articles.length} Berita Kripto`;
     let digestSummary = articles.map(a => `• ${a.title} (${a.source})`).join("\n");
 
-    // Coba AI, fallback ke daftar judul
-    const ai = getAIConfig();
-    if (ai) {
-      try {
-        const aiRes = await fetch(ai.url, {
-          method: "POST",
-          headers: ai.headers,
-          body: JSON.stringify({
-            model: ai.model,
-            messages: [{ role: "user", content: prompt }],
-            max_tokens: 800,
-          }),
-        });
-
-        if (aiRes.ok) {
-          const aiData = await aiRes.json();
-          const aiText = aiData.choices[0].message.content.trim();
-          const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
-          if (titleMatch) digestTitle = titleMatch[1].trim();
-          digestSummary = aiText.replace(/JUDUL:.*\n?/, "").trim() || digestSummary;
-        } else {
-          console.error(`AI failed (${aiRes.status}) for crypto digest`);
-        }
-      } catch (aiErr) {
-        console.error("AI crypto digest error:", aiErr);
-      }
+    // Try AI with automatic provider fallback
+    const aiResult = await callAIWithFallback(prompt, 800);
+    if (aiResult) {
+      const titleMatch = aiResult.match(/JUDUL:\s*(.+)/);
+      if (titleMatch) digestTitle = titleMatch[1].trim();
+      digestSummary = aiResult.replace(/JUDUL:.*\n?/, "").trim() || digestSummary;
     }
 
     const uniqueSources = [...new Set(articles.map(a => a.source))].join(", ");

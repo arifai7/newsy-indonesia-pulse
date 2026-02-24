@@ -6,24 +6,31 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+interface AIProvider { url: string; headers: Record<string, string>; model: string; name: string }
+
+function getAllAIProviders(): AIProvider[] {
+  const providers: AIProvider[] = [];
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
   if (lovableKey) {
-    return {
+    providers.push({
+      name: "Lovable",
       url: "https://ai.gateway.lovable.dev/v1/chat/completions",
       headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
       model: "google/gemini-2.5-flash-lite",
-    };
+    });
   }
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (geminiKey) {
-    return {
+    providers.push({
+      name: "Gemini",
       url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
       model: "gemini-2.5-flash-lite",
-    };
+    });
   }
-  return null;
+  return providers;
 }
 
 serve(async (req) => {
@@ -73,30 +80,49 @@ serve(async (req) => {
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // Helper untuk panggil AI dengan fallback
+    // Helper: try all AI providers with automatic fallback on 402/429/error
     async function callAI(prompt: string, maxTokens = 500): Promise<string | null> {
-      const ai = getAIConfig();
-      if (!ai) return null;
-      try {
-        const res = await fetch(ai.url, {
-          method: "POST",
-          headers: ai.headers,
-          body: JSON.stringify({
-            model: ai.model,
-            messages: [{ role: "user", content: prompt }],
-            max_tokens: maxTokens,
-          }),
-        });
-        if (!res.ok) {
-          console.error(`AI digest call failed: ${res.status}`);
-          return null;
+      const providers = getAllAIProviders();
+      for (const provider of providers) {
+        const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0;
+        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+          try {
+            const res = await fetch(provider.url, {
+              method: "POST",
+              headers: provider.headers,
+              body: JSON.stringify({
+                model: provider.model,
+                messages: [{ role: "user", content: prompt }],
+                max_tokens: maxTokens,
+              }),
+            });
+            if (res.status === 402) {
+              console.warn(`${provider.name} returned 402, trying next provider...`);
+              await res.text();
+              break;
+            }
+            if (res.status === 429) {
+              const backoff = Math.pow(2, attempt + 1) * 5000;
+              console.warn(`${provider.name} rate limited, waiting ${backoff / 1000}s`);
+              await res.text();
+              if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
+              break;
+            }
+            if (!res.ok) {
+              console.error(`${provider.name} digest error: ${res.status}`);
+              await res.text();
+              break;
+            }
+            const data = await res.json();
+            console.log(`Digest AI succeeded via ${provider.name}`);
+            return data.choices[0].message.content.trim();
+          } catch (err) {
+            console.error(`${provider.name} digest fetch error:`, err);
+            break;
+          }
         }
-        const data = await res.json();
-        return data.choices[0].message.content.trim();
-      } catch (err) {
-        console.error("AI digest error:", err);
-        return null;
       }
+      return null;
     }
 
     let domesticSummary = "";
