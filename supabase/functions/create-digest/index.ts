@@ -134,17 +134,19 @@ serve(async (req) => {
         `[${i + 1}] ${a.source}: ${a.title}\n${a.summary || a.raw_content?.slice(0, 300) || ""}`
       ).join("\n\n");
 
-      const domPrompt = `Kamu adalah editor berita ekonomi Indonesia. Berikut ${domesticArticles!.length} berita ekonomi domestik Indonesia:
+      const domPrompt = `Kamu adalah EDITOR SENIOR redaksi ekonomi terkemuka Indonesia. Berikut ${domesticArticles!.length} berita ekonomi domestik yang terbit dalam beberapa menit terakhir:
 
 ${domesticContext}
 
-Buat 3-5 poin ringkasan yang menggabungkan semua berita ini. Fokus pada angka konkret, kebijakan, dan dampak pasar.
+Gabungkan menjadi 3-5 poin KILASAN yang komprehensif. PRINSIP:
+- Setiap poin harus SUBSTANSIF: sebutkan angka, pelaku, dan dampak konkret
+- Jika ada beberapa berita bertema sama, GABUNGKAN menjadi satu poin yang kaya konteks
+- Hindari poin yang hanya mengulang judul — tambahkan nilai analisis
+- Sertakan nama sumber dalam kurung di akhir poin
 
-Format output HARUS PERSIS seperti ini (langsung poin-poin, tanpa kalimat pengantar):
-• [Poin berita ringkas (Nama Sumber)]
-• [dst...]
-
-Tulis nama sumber dalam tanda kurung di akhir setiap poin. Gunakan bahasa Indonesia profesional.`;
+Format output (langsung poin-poin, TANPA kalimat pengantar atau penutup):
+• [Poin komprehensif dengan angka dan konteks (Sumber1, Sumber2)]
+• [dst...]`;
 
       const aiResult = await callAI(domPrompt);
       if (aiResult) {
@@ -162,17 +164,19 @@ Tulis nama sumber dalam tanda kurung di akhir setiap poin. Gunakan bahasa Indone
         `[${i + 1}] ${a.source}: ${a.title}\n${a.summary || a.raw_content?.slice(0, 300) || ""}`
       ).join("\n\n");
 
-      const globPrompt = `Kamu adalah editor berita ekonomi global. Berikut ${globalArticles!.length} berita ekonomi internasional:
+      const globPrompt = `Kamu adalah EDITOR SENIOR redaksi ekonomi global terkemuka. Berikut ${globalArticles!.length} berita ekonomi internasional terbaru:
 
 ${globalContext}
 
-Buat 3-5 poin ringkasan yang menggabungkan semua berita ini. Fokus pada angka konkret, kebijakan bank sentral, dan pergerakan pasar global.
+Gabungkan menjadi 3-5 poin KILASAN yang komprehensif. PRINSIP:
+- Setiap poin harus berisi FAKTA KONKRET: angka indeks, persentase, keputusan bank sentral, data ekonomi
+- Gabungkan berita bertema sama menjadi satu poin yang kaya analisis
+- Jelaskan DAMPAK terhadap pasar global dan potensi efek ke ekonomi Indonesia jika relevan
+- Sertakan nama sumber dalam kurung di akhir poin
 
-Format output HARUS PERSIS seperti ini (langsung poin-poin, tanpa kalimat pengantar):
-• [Poin berita ringkas (Nama Sumber)]
-• [dst...]
-
-Tulis nama sumber dalam tanda kurung di akhir setiap poin. Gunakan bahasa Indonesia profesional.`;
+Format output (langsung poin-poin, TANPA kalimat pengantar atau penutup):
+• [Poin komprehensif dengan data dan konteks global (Sumber1, Sumber2)]
+• [dst...]`;
 
       const aiResult = await callAI(globPrompt);
       if (aiResult) {

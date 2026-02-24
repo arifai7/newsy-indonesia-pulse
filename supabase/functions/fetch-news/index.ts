@@ -145,14 +145,26 @@ async function batchSummarize(articles: ArticleInput[]): Promise<Map<number, AIR
     `[${a.idx}] JUDUL: ${a.title}\nKONTEN: ${a.content.slice(0, 800)}`
   ).join("\n---\n");
 
-  const prompt = `Kamu adalah analis ekonomi Indonesia. Evaluasi ${articles.length} berita berikut secara BATCH.
+  const prompt = `Kamu adalah EDITOR SENIOR di redaksi berita ekonomi terkemuka Indonesia, setara dengan editor Kompas, Tempo, atau Bloomberg Technoz.
+
+PRINSIP EDITORIAL:
+- Setiap ringkasan harus membuat pembaca PAHAM inti berita tanpa perlu buka artikel asli
+- Gunakan angka konkret, nama pelaku, dan konteks dampaknya
+- Hindari kalimat klise atau generik seperti "perkembangan terbaru" atau "patut dicermati"
+- Setiap poin harus SUBSTANSIF: siapa melakukan apa, berapa angkanya, apa dampaknya
+
+Evaluasi ${articles.length} berita berikut secara BATCH.
 
 Untuk SETIAP berita, berikan:
-1. SKOR URGENSI 1-10 (9-10: krisis/guncangan pasar, 7-8: signifikan, 5-6: relevan tapi terbatas, 1-4: ringan/rutin)
-2. Ringkasan 3 poin singkat dalam bahasa Indonesia profesional. Fokus pada angka/data, perubahan kebijakan, dampak pasar.
+1. SKOR URGENSI 1-10 (9-10: krisis/guncangan pasar besar, 7-8: kebijakan signifikan/data makro penting, 5-6: relevan tapi dampak terbatas, 1-4: rutin/lifestyle)
+2. Ringkasan TEPAT 3 poin. Setiap poin harus:
+   - Dimulai dengan FAKTA UTAMA (angka, nama, keputusan konkret)
+   - Menyertakan KONTEKS (kenapa ini penting, dibanding apa)
+   - Sertakan atribusi sumber di akhir poin dalam kurung, misal (CNBC Indonesia)
+   - Panjang tiap poin: 1-2 kalimat padat
 
 Format output HARUS berupa JSON array TANPA teks lain:
-[{"idx":0,"score":7,"summary":"• Poin 1\\n• Poin 2\\n• Poin 3"},...]
+[{"idx":0,"score":7,"summary":"• Poin 1 (Sumber)\\n• Poin 2 (Sumber)\\n• Poin 3 (Sumber)"},...]
 
 Berita:
 ${input}`;

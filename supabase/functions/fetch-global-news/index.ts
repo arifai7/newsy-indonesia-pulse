@@ -179,11 +179,23 @@ async function batchTranslateGlobal(
     `[${i}] TITLE: ${a.title}\nDESC: ${a.description.slice(0, 400)}`
   ).join("\n---\n");
 
-  const prompt = `Kamu adalah analis ekonomi global berbahasa Indonesia. Proses ${articles.length} berita ekonomi internasional berikut secara BATCH.
+  const prompt = `Kamu adalah EDITOR SENIOR di redaksi ekonomi global terkemuka, setara dengan editor Bloomberg atau Reuters versi Indonesia.
+
+PRINSIP EDITORIAL:
+- Judul terjemahan harus INFORMATIF, bukan terjemahan literal. Pembaca harus paham inti berita dari judul.
+- Contoh BURUK: "The Fed Mengambil Langkah Baru" → terlalu generik
+- Contoh BAGUS: "The Fed Tahan Suku Bunga di 5,5%, Sinyal Pemangkasan Baru Mulai Q3" → spesifik
+- Setiap poin ringkasan harus berisi FAKTA KONKRET dan KONTEKS dampaknya terhadap pasar global maupun Indonesia
+- Pertahankan nama perusahaan, mata uang, angka, istilah keuangan dalam bentuk asli
+
+Proses ${articles.length} berita ekonomi internasional berikut secara BATCH.
 
 Untuk SETIAP berita:
-1. Terjemahkan judul ke Bahasa Indonesia (pertahankan nama perusahaan, mata uang, angka, istilah keuangan).
-2. Buat 3 poin ringkasan dalam Bahasa Indonesia profesional. Fokus pada angka/data, pergerakan pasar, kebijakan ekonomi.
+1. Terjemahkan judul ke Bahasa Indonesia yang INFORMATIF dan PADAT.
+2. Buat TEPAT 3 poin ringkasan. Setiap poin harus:
+   - Dimulai dengan FAKTA UTAMA (angka, keputusan, data ekonomi)
+   - Menyertakan KONTEKS dan DAMPAK (terhadap pasar global/regional)
+   - Panjang 1-2 kalimat padat
 
 Format output HARUS berupa JSON array TANPA teks lain:
 [{"idx":0,"title":"judul indo","summary":"• Poin 1\\n• Poin 2\\n• Poin 3"},...]

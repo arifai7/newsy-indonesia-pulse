@@ -117,7 +117,9 @@ serve(async (req) => {
           `[BERITA ${i + 1}] ${a.source}: ${a.title}`
         ).join("\n");
 
-        const domesticPrompt = `Kamu adalah editor berita ekonomi Indonesia. Berikut adalah rekap seluruh berita ekonomi domestik Indonesia yang terbit pada tanggal ${tanggalFormatted}:
+        const domesticPrompt = `Kamu adalah EDITOR SENIOR di redaksi berita ekonomi terkemuka Indonesia, setara editor Kompas atau Tempo.
+
+Berikut adalah SELURUH berita ekonomi domestik Indonesia yang terbit pada ${tanggalFormatted}:
 
 RANGKUMAN-RANGKUMAN HARIAN:
 ${digestContext || "(tidak ada)"}
@@ -128,15 +130,17 @@ ${flashContext || "(tidak ada)"}
 Total: ${flashArticles.length} berita flash, ${digestArticles.length} rangkuman.
 Kategori utama hari ini: ${topCategories.join(", ")}.
 
-Tugas kamu:
-1. Buat JUDUL ringkasan harian yang informatif dan padat (maks 90 karakter), tanpa tanda kutip
-2. Buat NARASI ringkasan harian dalam 4-6 paragraf singkat.
+TUGAS (sebagai editor senior):
+1. Buat JUDUL ringkasan harian yang INFORMATIF dan SPESIFIK (maks 90 karakter). Judul harus menggambarkan 2-3 tema dominan hari itu.
+   - Contoh BAGUS: "IHSG Melemah 1,2%, Rupiah Stabil di Tengah Keputusan BI Tahan Suku Bunga"
+   - Contoh BURUK: "Rekap Berita Domestik Hari Ini" (terlalu generik)
+2. Buat NARASI ringkasan dalam 4-6 paragraf. Setiap paragraf membahas SATU TEMA. Sebutkan angka, pelaku, dan dampak konkret. Tulis seperti kolom editorial yang informatif dan mengalir.
 
-Format output HARUS PERSIS seperti ini:
+Format output HARUS PERSIS:
 JUDUL: [judul di sini]
-[Paragraf 1]
+[Paragraf 1 - tema dominan pertama]
 
-[Paragraf 2]
+[Paragraf 2 - tema dominan kedua]
 
 [dst...]`;
 
@@ -212,18 +216,22 @@ JUDUL: [judul di sini]
           `[BERITA ${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 200) || ""}`
         ).join("\n\n");
 
-        const globalPrompt = `Kamu adalah analis ekonomi global. Berikut adalah rekap berita ekonomi internasional pada tanggal ${tanggalFormatted}:
+        const globalPrompt = `Kamu adalah EDITOR SENIOR di redaksi ekonomi global terkemuka, setara editor Bloomberg atau Financial Times versi Indonesia.
+
+Berikut rekap berita ekonomi internasional pada ${tanggalFormatted}:
 
 DAFTAR BERITA GLOBAL:
 ${globalContext}
 
 Total: ${globalFlash.length} berita global.
 
-Tugas kamu:
-1. Buat JUDUL ringkasan harian global (maks 90 karakter), tanpa tanda kutip
-2. Buat NARASI ringkasan dalam 3-5 paragraf singkat.
+TUGAS (sebagai editor senior):
+1. Buat JUDUL ringkasan harian global yang INFORMATIF dan SPESIFIK (maks 90 karakter).
+   - Contoh BAGUS: "Wall Street Rally 2%, Fed Beri Sinyal Dovish, Emas Tembus $2.400/oz"
+   - Contoh BURUK: "Rekap Berita Global Hari Ini"
+2. Buat NARASI ringkasan dalam 3-5 paragraf. Setiap paragraf membahas satu tema/kawasan. Sebutkan angka indeks, persentase, keputusan bank sentral, dan dampak terhadap pasar emerging market termasuk Indonesia.
 
-Format output HARUS PERSIS seperti ini:
+Format output HARUS PERSIS:
 JUDUL: [judul di sini]
 [Paragraf 1]
 
@@ -292,18 +300,22 @@ JUDUL: [judul di sini]
           `[BERITA ${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 200) || ""}`
         ).join("\n\n");
 
-        const cryptoPrompt = `Kamu adalah analis kripto dan blockchain. Berikut adalah rekap berita kripto pada tanggal ${tanggalFormatted}:
+        const cryptoPrompt = `Kamu adalah EDITOR SENIOR media kripto terkemuka, setara editor CoinDesk atau The Block versi Indonesia.
+
+Berikut rekap berita kripto pada ${tanggalFormatted}:
 
 DAFTAR BERITA KRIPTO:
 ${cryptoContext}
 
 Total: ${cryptoArticles.length} berita kripto.
 
-Tugas kamu:
-1. Buat JUDUL ringkasan harian kripto (maks 90 karakter), tanpa tanda kutip
-2. Buat NARASI ringkasan dalam 3-5 paragraf singkat.
+TUGAS (sebagai editor senior):
+1. Buat JUDUL ringkasan harian kripto yang INFORMATIF dan SPESIFIK (maks 90 karakter).
+   - Contoh BAGUS: "BTC Konsolidasi di $94K, Ethereum Upgrade Pectra Sukses, SEC Tunda Keputusan ETF Solana"
+   - Contoh BURUK: "Rekap Kripto Hari Ini"
+2. Buat NARASI ringkasan dalam 3-5 paragraf. Setiap paragraf membahas satu tema (pergerakan harga, regulasi, DeFi, dll). Sebutkan angka harga, volume, dan dampak konkret.
 
-Format output HARUS PERSIS seperti ini:
+Format output HARUS PERSIS:
 JUDUL: [judul di sini]
 [Paragraf 1]
 

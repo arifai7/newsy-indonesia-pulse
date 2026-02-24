@@ -108,20 +108,24 @@ serve(async (req) => {
       `[${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 250) || ""}`
     ).join("\n\n");
 
-    const prompt = `Kamu adalah analis kripto. Berikut adalah ${articles.length} berita kripto yang terbit dalam 10 menit terakhir:
+    const prompt = `Kamu adalah EDITOR SENIOR media kripto terkemuka, setara CoinDesk atau The Block versi Indonesia.
+
+Berikut ${articles.length} berita kripto terbaru:
 
 ${articlesContext}
 
-Buat ringkasan "Kilasan Kripto 5 Menit" yang menggabungkan semua berita ini menjadi:
-1. Judul ringkas (maks 80 karakter), tanpa tanda kutip
-2. Poin-poin ringkasan (satu poin per berita, fokus pada pergerakan harga, regulasi, dan dampak pasar kripto)
+Buat KILASAN KRIPTO yang komprehensif:
+1. JUDUL: ringkas, informatif, maks 80 karakter. Harus menggambarkan TEMA UTAMA dari semua berita (misal: "BTC Rally ke $96K di Tengah Lonjakan Volume ETF dan Tekanan Regulasi EU"). JANGAN judul generik seperti "Perkembangan Kripto Terkini". Tanpa tanda kutip.
+2. POIN-POIN: satu poin per berita. Setiap poin harus:
+   - Mengandung FAKTA KONKRET (harga, persentase, volume, nama proyek)
+   - Menjelaskan DAMPAK terhadap pasar
+   - Pertahankan istilah teknis (BTC, ETH, DeFi, TVL, dll)
+   - Sertakan nama sumber di akhir poin
 
-Format output HARUS PERSIS seperti ini:
-JUDUL: [judul ringkasan di sini]
-• [Poin berita ringkas (Nama Sumber)]
-• [dst...]
-
-Gunakan bahasa Indonesia profesional. Pertahankan istilah teknis (BTC, ETH, DeFi, dll).`;
+Format output HARUS PERSIS:
+JUDUL: [judul di sini]
+• [Poin berita dengan data konkret (Nama Sumber)]
+• [dst...]`;
 
     let digestTitle = `Kilasan ${articles.length} Berita Kripto`;
     let digestSummary = articles.map(a => `• ${a.title} (${a.source})`).join("\n");
