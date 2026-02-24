@@ -12,6 +12,7 @@ const RSS_SOURCES = [
   { url: "https://decrypt.co/feed", source: "Decrypt" },
   { url: "https://bitcoinmagazine.com/.rss/full/", source: "Bitcoin Magazine" },
   { url: "https://www.theblock.co/rss.xml", source: "The Block" },
+  { url: "https://rsshub.app/twitter/list/1722950347243545035", source: "X List" },
 ];
 
 function parseRSS(xml: string): { title: string; url: string; description: string; pubDate: string }[] {
