@@ -14,47 +14,6 @@ const RSS_SOURCES = [
   { url: "https://www.theblock.co/rss.xml", source: "The Block" },
 ];
 
-// Twitter List — try RSSHub instances first, then Nitter instances as fallback
-const TWITTER_LIST_ID = "1722950347243545035";
-
-const FEED_URLS = [
-  // RSSHub instances
-  `https://rsshub.app/twitter/list/${TWITTER_LIST_ID}`,
-  `https://hub.slarker.me/twitter/list/${TWITTER_LIST_ID}`,
-  `https://rsshub.rssforever.com/twitter/list/${TWITTER_LIST_ID}`,
-  `https://rss.injahow.cn/twitter/list/${TWITTER_LIST_ID}`,
-  // Nitter instances (RSS format)
-  `https://xcancel.com/i/lists/${TWITTER_LIST_ID}/rss`,
-  `https://nitter.poast.org/i/lists/${TWITTER_LIST_ID}/rss`,
-  `https://lightbrd.com/i/lists/${TWITTER_LIST_ID}/rss`,
-];
-
-async function fetchTwitterListRSS(): Promise<{ xml: string; source: string } | null> {
-  for (const url of FEED_URLS) {
-    try {
-      const res = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-        signal: AbortSignal.timeout(12000),
-      });
-      if (!res.ok) {
-        console.warn(`X feed ${url} → ${res.status}`);
-        await res.text();
-        continue;
-      }
-      const xml = await res.text();
-      if (!xml.includes("<item>") && !xml.includes("<entry>")) {
-        console.warn(`X feed ${url} → empty`);
-        continue;
-      }
-      console.log(`✅ Twitter List fetched via ${url}`);
-      return { xml, source: url };
-    } catch (err) {
-      console.warn(`X feed ${url} → ${err instanceof Error ? err.message : "error"}`);
-    }
-  }
-  console.warn("All Twitter List feed sources failed (non-critical)");
-  return null;
-}
 
 function parseRSS(xml: string): { title: string; url: string; description: string; pubDate: string }[] {
   const items: { title: string; url: string; description: string; pubDate: string }[] = [];
@@ -290,20 +249,6 @@ serve(async (req) => {
       }
     }
 
-    // 2) Twitter List via RSSHub (with multi-instance fallback)
-    try {
-      const twitterResult = await fetchTwitterListRSS();
-      if (twitterResult) {
-        const items = parseRSS(twitterResult.xml);
-        for (const item of items) {
-          if (existingUrls.has(item.url)) continue;
-          existingUrls.add(item.url);
-          newArticles.push({ ...item, source: "X List" });
-        }
-      }
-    } catch (err) {
-      console.error("Twitter List fetch error:", err);
-    }
 
     if (newArticles.length === 0) {
       return new Response(JSON.stringify({ success: true, inserted: 0 }), {
