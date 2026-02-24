@@ -151,12 +151,24 @@ async function batchTranslateCrypto(
     `[${i}] TITLE: ${a.title}\nDESC: ${a.description.slice(0, 400)}`
   ).join("\n---\n");
 
-  const prompt = `Kamu adalah analis kripto berbahasa Indonesia. Proses ${articles.length} berita kripto berikut secara BATCH.
+  const prompt = `Kamu adalah EDITOR SENIOR di media kripto terkemuka, setara dengan editor CoinDesk atau The Block versi Indonesia.
+
+PRINSIP EDITORIAL:
+- Judul terjemahan harus INFORMATIF dan JELAS, bukan terjemahan literal. Pembaca harus langsung paham inti berita dari judul saja.
+- Contoh BURUK: "Bitcoin Mengalami Perkembangan Terbaru" → terlalu generik
+- Contoh BAGUS: "Bitcoin Tembus $95.000, Dipicu Arus Masuk ETF Senilai $2,1 Miliar" → spesifik, ada angka
+- Setiap poin ringkasan harus mengandung FAKTA KONKRET (harga, persentase, nama proyek/tokoh, keputusan regulasi)
+- Pertahankan istilah teknis: BTC, ETH, DeFi, NFT, staking, halving, TVL, dll.
+
+Proses ${articles.length} berita kripto berikut secara BATCH.
 
 Untuk SETIAP berita:
-1. Terjemahkan judul ke Bahasa Indonesia (pertahankan BTC, ETH, DeFi, NFT, nama koin).
+1. Terjemahkan judul ke Bahasa Indonesia yang INFORMATIF dan PADAT (bukan terjemahan kata per kata).
 2. Tentukan 1 kategori: Bitcoin, Ethereum, Altcoin, DeFi, NFT, Regulasi Kripto, Pasar, Mining.
-3. Buat 3 poin ringkasan dalam Bahasa Indonesia.
+3. Buat TEPAT 3 poin ringkasan. Setiap poin harus:
+   - Mengandung data konkret (harga, volume, persentase perubahan)
+   - Menjelaskan DAMPAK atau KONTEKS (kenapa ini penting bagi pasar)
+   - Panjang 1-2 kalimat padat
 
 Format output HARUS berupa JSON array TANPA teks lain:
 [{"idx":0,"title":"judul indo","cat":"Bitcoin","summary":"• Poin 1\\n• Poin 2\\n• Poin 3"},...]

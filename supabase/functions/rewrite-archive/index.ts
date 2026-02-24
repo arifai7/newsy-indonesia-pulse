@@ -6,14 +6,75 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+interface AIProvider { url: string; headers: Record<string, string>; model: string; name: string }
+
+function getAllAIProviders(): AIProvider[] {
+  const providers: AIProvider[] = [];
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
   if (lovableKey) {
-    return {
+    providers.push({
+      name: "Lovable",
       url: "https://ai.gateway.lovable.dev/v1/chat/completions",
       headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
       model: "google/gemini-2.5-flash",
-    };
+    });
+  }
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  if (geminiKey) {
+    providers.push({
+      name: "Gemini",
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
+      model: "gemini-2.5-flash-lite",
+    });
+  }
+  return providers;
+}
+
+async function callAIWithFallback(prompt: string, maxTokens: number): Promise<string | null> {
+  const providers = getAllAIProviders();
+  if (providers.length === 0) return null;
+
+  for (const provider of providers) {
+    const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const res = await fetch(provider.url, {
+          method: "POST",
+          headers: provider.headers,
+          body: JSON.stringify({
+            model: provider.model,
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: maxTokens,
+          }),
+        });
+        if (res.status === 402) {
+          console.warn(`${provider.name} returned 402, trying next...`);
+          await res.text();
+          break;
+        }
+        if (res.status === 429) {
+          const backoff = Math.pow(2, attempt + 1) * 5000;
+          console.warn(`${provider.name} rate limited, waiting ${backoff / 1000}s`);
+          await res.text();
+          if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
+          break;
+        }
+        if (!res.ok) {
+          console.error(`${provider.name} error: ${res.status}`);
+          await res.text();
+          break;
+        }
+        const data = await res.json();
+        console.log(`Rewrite AI succeeded via ${provider.name}`);
+        return data.choices[0].message.content.trim();
+      } catch (err) {
+        console.error(`${provider.name} error:`, err);
+        break;
+      }
+    }
   }
   return null;
 }
@@ -27,14 +88,6 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const ai = getAIConfig();
-    if (!ai) {
-      return new Response(JSON.stringify({ error: "No AI config" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
     // Find messy archives: summaries that don't contain paragraph breaks (just raw headline lists)
     const { data: messyArchives, error } = await supabase
       .from("daily_summaries")
@@ -47,7 +100,7 @@ serve(async (req) => {
     const toFix = (messyArchives || []).filter(a => {
       const hasParas = a.summary.includes("\n\n");
       const isLong = a.summary.length > 500;
-      const looksLikeList = (a.summary.match(/\(/g) || []).length > 5; // many (Source) patterns
+      const looksLikeList = (a.summary.match(/\(/g) || []).length > 5;
       return !hasParas && isLong && looksLikeList;
     });
 
@@ -62,41 +115,31 @@ serve(async (req) => {
     for (const archive of toFix) {
       const typeLabel = archive.type === "crypto" ? "kripto" : archive.type === "global" ? "ekonomi global" : "ekonomi domestik Indonesia";
 
-      const prompt = `Kamu adalah editor berita ${typeLabel} senior. Berikut adalah daftar judul berita mentah dari tanggal ${archive.summary_date}:
+      const prompt = `Kamu adalah EDITOR SENIOR di redaksi berita ${typeLabel} terkemuka. Berikut adalah daftar judul berita mentah dari tanggal ${archive.summary_date}:
 
 ${archive.summary.slice(0, 4000)}
 
-Tugas kamu:
-1. Buat JUDUL ringkasan harian yang informatif dan padat (maks 90 karakter), tanpa tanda kutip
-2. Tulis ulang menjadi NARASI ringkasan harian yang enak dibaca dalam 4-6 paragraf. Kelompokkan berita berdasarkan tema (kebijakan fiskal, pasar, komoditas, geopolitik, dll). Sebutkan data/angka jika ada. Gunakan bahasa Indonesia profesional dan mengalir.
+TUGAS (sebagai editor senior):
+1. Buat JUDUL ringkasan harian yang INFORMATIF dan SPESIFIK (maks 90 karakter). Judul harus menggambarkan 2-3 tema dominan hari itu.
+   - Contoh BAGUS: "IHSG Melemah 1,2%, Rupiah Stabil, BI Tahan Suku Bunga 6,25%"
+   - Contoh BURUK: "Rekap Berita Domestik Hari Ini" (terlalu generik, JANGAN buat judul seperti ini)
+2. Tulis ulang menjadi NARASI editorial 4-6 paragraf. Setiap paragraf membahas SATU TEMA (kebijakan fiskal, pasar saham, komoditas, geopolitik, dll). Sebutkan angka/data konkret. Tulis seperti kolom editorial jurnalis senior yang informatif dan mengalir. JANGAN hanya menyusun ulang daftar judul.
 
-Format output HARUS PERSIS seperti ini:
+Format output HARUS PERSIS:
 JUDUL: [judul di sini]
-[Paragraf 1]
+[Paragraf 1 - tema dominan]
 
-[Paragraf 2]
+[Paragraf 2 - tema kedua]
 
 [dst...]`;
 
       try {
-        const aiRes = await fetch(ai.url, {
-          method: "POST",
-          headers: ai.headers,
-          body: JSON.stringify({
-            model: ai.model,
-            messages: [{ role: "user", content: prompt }],
-            max_tokens: 1500,
-          }),
-        });
+        const aiText = await callAIWithFallback(prompt, 1500);
 
-        if (!aiRes.ok) {
-          console.error(`AI rewrite failed (${aiRes.status}) for ${archive.id}`);
-          results.push({ id: archive.id, date: archive.summary_date, type: archive.type, status: `ai_error_${aiRes.status}` });
+        if (!aiText) {
+          results.push({ id: archive.id, date: archive.summary_date, type: archive.type, status: "ai_failed" });
           continue;
         }
-
-        const aiData = await aiRes.json();
-        const aiText = aiData.choices[0].message.content.trim();
 
         const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
         const newTitle = titleMatch ? titleMatch[1].trim() : archive.title;
@@ -117,6 +160,9 @@ JUDUL: [judul di sini]
         } else {
           results.push({ id: archive.id, date: archive.summary_date, type: archive.type, status: "rewritten" });
         }
+
+        // Delay between rewrites to respect rate limits
+        await delay(3000);
       } catch (err) {
         console.error(`Error rewriting ${archive.id}:`, err);
         results.push({ id: archive.id, date: archive.summary_date, type: archive.type, status: "error" });
