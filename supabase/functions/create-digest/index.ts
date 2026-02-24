@@ -81,6 +81,17 @@ serve(async (req) => {
     }
 
     // Helper: try all AI providers with automatic fallback on 402/429/error
+    // Clean AI output: strip bold/italic markdown and preamble lines
+    function cleanAIOutput(text: string): string {
+      return text
+        .replace(/\*\*([^*]+)\*\*/g, "$1")  // remove **bold**
+        .replace(/\*([^*]+)\*/g, "$1")       // remove *italic*
+        .replace(/^[\s\S]*?(•)/m, "•")       // remove everything before first bullet
+        .replace(/^[•\s]*[-–—]\s*$/gm, "")   // remove standalone dashes
+        .replace(/\n{3,}/g, "\n\n")          // collapse multiple newlines
+        .trim();
+    }
+
     async function callAI(prompt: string, maxTokens = 500): Promise<string | null> {
       const providers = getAllAIProviders();
       for (const provider of providers) {
@@ -134,23 +145,25 @@ serve(async (req) => {
         `[${i + 1}] ${a.source}: ${a.title}\n${a.summary || a.raw_content?.slice(0, 300) || ""}`
       ).join("\n\n");
 
-      const domPrompt = `Kamu adalah EDITOR SENIOR redaksi ekonomi terkemuka Indonesia. Berikut ${domesticArticles!.length} berita ekonomi domestik yang terbit dalam beberapa menit terakhir:
+      const domPrompt = `Kamu adalah EDITOR SENIOR redaksi ekonomi terkemuka Indonesia. Berikut ${domesticArticles!.length} berita ekonomi domestik terbaru:
 
 ${domesticContext}
 
-Gabungkan menjadi 3-5 poin KILASAN yang komprehensif. PRINSIP:
-- Setiap poin harus SUBSTANSIF: sebutkan angka, pelaku, dan dampak konkret
-- Jika ada beberapa berita bertema sama, GABUNGKAN menjadi satu poin yang kaya konteks
-- Hindari poin yang hanya mengulang judul — tambahkan nilai analisis
-- Sertakan nama sumber dalam kurung di akhir poin
+Buat 1 poin per berita (maks 5 poin). ATURAN KETAT:
+- Setiap poin MAKSIMAL 2 kalimat pendek. Ringkas tapi komprehensif.
+- Sebutkan fakta konkret (angka, pelaku, dampak) secukupnya.
+- DILARANG pakai format bold (**), italic, atau markdown apapun.
+- DILARANG menulis kalimat pengantar, penutup, atau komentar.
+- Sertakan nama sumber dalam kurung di akhir poin, setelah titik.
+- Langsung mulai dari bullet point pertama.
 
-Format output (langsung poin-poin, TANPA kalimat pengantar atau penutup):
-• [Poin komprehensif dengan angka dan konteks (Sumber1, Sumber2)]
-• [dst...]`;
+Contoh format yang benar:
+• Industri otomotif domestik khawatir impor pikap India ancam eksistensi produsen lokal. (CNBC Indonesia)
+• Agrinas klaim impor pikap India hemat anggaran Rp 46,5 triliun dibanding produksi lokal. (Katadata)`;
 
       const aiResult = await callAI(domPrompt);
       if (aiResult) {
-        domesticSummary = aiResult;
+        domesticSummary = cleanAIOutput(aiResult);
       } else {
         // Fallback: gabungkan summary artikel mentah
         domesticSummary = domesticArticles!.map(a =>
@@ -168,19 +181,21 @@ Format output (langsung poin-poin, TANPA kalimat pengantar atau penutup):
 
 ${globalContext}
 
-Gabungkan menjadi 3-5 poin KILASAN yang komprehensif. PRINSIP:
-- Setiap poin harus berisi FAKTA KONKRET: angka indeks, persentase, keputusan bank sentral, data ekonomi
-- Gabungkan berita bertema sama menjadi satu poin yang kaya analisis
-- Jelaskan DAMPAK terhadap pasar global dan potensi efek ke ekonomi Indonesia jika relevan
-- Sertakan nama sumber dalam kurung di akhir poin
+Buat 1 poin per berita (maks 5 poin). ATURAN KETAT:
+- Setiap poin MAKSIMAL 2 kalimat pendek. Ringkas tapi komprehensif.
+- Sebutkan fakta konkret (angka, indeks, keputusan bank sentral) secukupnya.
+- DILARANG pakai format bold (**), italic, atau markdown apapun.
+- DILARANG menulis kalimat pengantar, penutup, analisis tambahan, atau poin "dampak ke Indonesia".
+- Sertakan nama sumber dalam kurung di akhir poin, setelah titik.
+- Langsung mulai dari bullet point pertama.
 
-Format output (langsung poin-poin, TANPA kalimat pengantar atau penutup):
-• [Poin komprehensif dengan data dan konteks global (Sumber1, Sumber2)]
-• [dst...]`;
+Contoh format yang benar:
+• Stripe meroket ke valuasi $159 miliar, didorong volume transaksi mendekati $2 triliun. (Bloomberg)
+• Bank Sentral Hongaria pangkas suku bunga 0,75% menjadi 5,5%, pertama dalam 1,5 tahun. (Bloomberg)`;
 
       const aiResult = await callAI(globPrompt);
       if (aiResult) {
-        globalSummary = aiResult;
+        globalSummary = cleanAIOutput(aiResult);
       } else {
         globalSummary = globalArticles!.map(a =>
           `• ${a.title} (${a.source})`
