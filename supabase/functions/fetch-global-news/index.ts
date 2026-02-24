@@ -86,39 +86,94 @@ async function simpleTranslate(text: string): Promise<string> {
   }
 }
 
-function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+interface AIProvider { url: string; headers: Record<string, string>; model: string; name: string }
+
+function getAllAIProviders(): AIProvider[] {
+  const providers: AIProvider[] = [];
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
   if (lovableKey) {
-    return {
+    providers.push({
+      name: "Lovable",
       url: "https://ai.gateway.lovable.dev/v1/chat/completions",
       headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
       model: "google/gemini-2.5-flash-lite",
-    };
+    });
   }
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (geminiKey) {
-    return {
+    providers.push({
+      name: "Gemini",
       url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
       model: "gemini-2.5-flash-lite",
-    };
+    });
+  }
+  return providers;
+}
+
+async function callAIWithFallback(
+  providers: AIProvider[],
+  messages: Array<{ role: string; content: string }>,
+  maxTokens: number
+): Promise<{ content: string; provider: string } | null> {
+  for (const provider of providers) {
+    const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const response = await fetch(provider.url, {
+          method: "POST",
+          headers: provider.headers,
+          body: JSON.stringify({
+            model: provider.model,
+            messages,
+            max_tokens: maxTokens,
+          }),
+        });
+
+        if (response.status === 402) {
+          console.warn(`${provider.name} returned 402 (payment required), trying next provider...`);
+          await response.text();
+          break;
+        }
+
+        if (response.status === 429) {
+          const backoff = Math.pow(2, attempt + 1) * 5000;
+          console.warn(`${provider.name} rate limited (attempt ${attempt + 1}), waiting ${backoff / 1000}s`);
+          await response.text();
+          if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
+          break;
+        }
+
+        if (!response.ok) {
+          console.error(`${provider.name} error: ${response.status}`);
+          await response.text();
+          break;
+        }
+
+        const data = await response.json();
+        return {
+          content: data.choices[0].message.content.trim(),
+          provider: provider.name,
+        };
+      } catch (err) {
+        console.error(`${provider.name} fetch error:`, err);
+        break;
+      }
+    }
   }
   return null;
 }
 
 interface GlobalArticle { title: string; url: string; description: string; pubDate: string; source: string; category: string }
 
-/**
- * Batch translate + summarize ALL global articles in 1 AI call.
- */
 async function batchTranslateGlobal(
   articles: GlobalArticle[]
 ): Promise<Map<number, { titleId: string; summary: string }>> {
   const results = new Map<number, { titleId: string; summary: string }>();
   if (articles.length === 0) return results;
 
-  const ai = getAIConfig();
-  if (!ai) return results;
+  const providers = getAllAIProviders();
+  if (providers.length === 0) return results;
 
   const input = articles.map((a, i) =>
     `[${i}] TITLE: ${a.title}\nDESC: ${a.description.slice(0, 400)}`
@@ -136,53 +191,27 @@ Format output HARUS berupa JSON array TANPA teks lain:
 Berita:
 ${input}`;
 
-  const MAX_RETRIES = 2;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      const response = await fetch(ai.url, {
-        method: "POST",
-        headers: ai.headers,
-        body: JSON.stringify({
-          model: ai.model,
-          messages: [{ role: "user", content: prompt }],
-          max_tokens: 300 * articles.length,
-        }),
+  const aiResult = await callAIWithFallback(
+    providers,
+    [{ role: "user", content: prompt }],
+    300 * articles.length
+  );
+
+  if (!aiResult) return results;
+
+  console.log(`Global batch succeeded via ${aiResult.provider}`);
+  const clean = aiResult.content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+
+  try {
+    const parsed: Array<{ idx: number; title: string; summary: string }> = JSON.parse(clean);
+    for (const item of parsed) {
+      results.set(item.idx, {
+        titleId: item.title,
+        summary: item.summary,
       });
-
-      if (response.status === 429) {
-        const backoff = Math.pow(2, attempt + 1) * 5000;
-        console.warn(`AI rate limited (global batch, attempt ${attempt + 1}), waiting ${backoff / 1000}s`);
-        await response.text();
-        if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
-        return results;
-      }
-
-      if (!response.ok) {
-        console.error(`AI global batch error: ${response.status}`);
-        await response.text();
-        return results;
-      }
-
-      const data = await response.json();
-      const raw = data.choices[0].message.content.trim();
-      const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-
-      try {
-        const parsed: Array<{ idx: number; title: string; summary: string }> = JSON.parse(clean);
-        for (const item of parsed) {
-          results.set(item.idx, {
-            titleId: item.title,
-            summary: item.summary,
-          });
-        }
-      } catch {
-        console.error("Failed to parse global batch AI response");
-      }
-      return results;
-    } catch (err) {
-      console.error("AI global batch error:", err);
-      return results;
     }
+  } catch {
+    console.error("Failed to parse global batch AI response");
   }
   return results;
 }
@@ -204,8 +233,6 @@ serve(async (req) => {
       .gte("created_at", since);
 
     const existingUrls = new Set((existingNews || []).map(n => n.original_url));
-
-    // Phase 1: Collect all new articles
     const newArticles: GlobalArticle[] = [];
 
     for (const rssSource of RSS_SOURCES) {
@@ -236,7 +263,6 @@ serve(async (req) => {
       });
     }
 
-    // Phase 2: Batch AI — 1 call for up to 15 articles
     const BATCH_SIZE = 15;
     let totalInserted = 0;
 
@@ -251,7 +277,6 @@ serve(async (req) => {
         let titleId = aiResult?.titleId || null;
         let summary = aiResult?.summary || null;
 
-        // Fallback: translate without AI
         if (!titleId) titleId = await simpleTranslate(article.title);
         if (!summary) summary = await simpleTranslate(article.description.slice(0, 300));
 

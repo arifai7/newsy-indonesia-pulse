@@ -5,24 +5,29 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+interface AIProvider { url: string; headers: Record<string, string>; model: string; name: string }
+
+function getAllAIProviders(): AIProvider[] {
+  const providers: AIProvider[] = [];
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
   if (lovableKey) {
-    return {
+    providers.push({
+      name: "Lovable",
       url: "https://ai.gateway.lovable.dev/v1/chat/completions",
       headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
       model: "google/gemini-2.5-flash-lite",
-    };
+    });
   }
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (geminiKey) {
-    return {
+    providers.push({
+      name: "Gemini",
       url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
       model: "gemini-2.5-flash-lite",
-    };
+    });
   }
-  return null;
+  return providers;
 }
 
 serve(async (req) => {
@@ -41,8 +46,8 @@ serve(async (req) => {
       });
     }
 
-    const ai = getAIConfig();
-    if (!ai) {
+    const providers = getAllAIProviders();
+    if (providers.length === 0) {
       return new Response(JSON.stringify({
         translations: articles.map(a => ({ id: a.id, title: a.title, summary: a.summary || "" })),
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -64,50 +69,60 @@ ${input}
 
 IDs in order: ${articles.map(a => a.id).join(", ")}`;
 
-    try {
-      const aiRes = await fetch(ai.url, {
-        method: "POST",
-        headers: ai.headers,
-        body: JSON.stringify({
-          model: ai.model,
-          messages: [{ role: "user", content: prompt }],
-          max_tokens: 2000,
-        }),
-      });
-
-      if (!aiRes.ok) {
-        console.error(`AI translate failed: ${aiRes.status}`);
-        // Fallback: kembalikan teks asli
-        return new Response(JSON.stringify({
-          translations: articles.map(a => ({ id: a.id, title: a.title, summary: a.summary || "" })),
-        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
-
-      const aiData = await aiRes.json();
-      const output = aiData.choices[0].message.content.trim();
-
-      const clean = output.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-      let translations: Array<{ id: string; title: string; summary: string }> = [];
-
+    // Try each provider with automatic fallback on 402/429/error
+    for (const provider of providers) {
       try {
-        translations = JSON.parse(clean);
-      } catch {
-        translations = articles.map(a => ({
-          id: a.id,
-          title: a.title,
-          summary: a.summary || "",
-        }));
-      }
+        const aiRes = await fetch(provider.url, {
+          method: "POST",
+          headers: provider.headers,
+          body: JSON.stringify({
+            model: provider.model,
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: 2000,
+          }),
+        });
 
-      return new Response(JSON.stringify({ translations }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    } catch (aiErr) {
-      console.error("AI translate error:", aiErr);
-      return new Response(JSON.stringify({
-        translations: articles.map(a => ({ id: a.id, title: a.title, summary: a.summary || "" })),
-      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        if (aiRes.status === 402 || aiRes.status === 429) {
+          console.warn(`${provider.name} returned ${aiRes.status} for translate, trying next...`);
+          await aiRes.text();
+          continue; // Try next provider
+        }
+
+        if (!aiRes.ok) {
+          console.error(`${provider.name} translate failed: ${aiRes.status}`);
+          await aiRes.text();
+          continue; // Try next provider
+        }
+
+        const aiData = await aiRes.json();
+        const output = aiData.choices[0].message.content.trim();
+        const clean = output.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+        let translations: Array<{ id: string; title: string; summary: string }> = [];
+
+        try {
+          translations = JSON.parse(clean);
+        } catch {
+          translations = articles.map(a => ({
+            id: a.id,
+            title: a.title,
+            summary: a.summary || "",
+          }));
+        }
+
+        console.log(`Translate succeeded via ${provider.name}`);
+        return new Response(JSON.stringify({ translations }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      } catch (aiErr) {
+        console.error(`${provider.name} translate error:`, aiErr);
+        continue; // Try next provider
+      }
     }
+
+    // All providers failed — return original text
+    return new Response(JSON.stringify({
+      translations: articles.map(a => ({ id: a.id, title: a.title, summary: a.summary || "" })),
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (err) {
     console.error("translate-news error:", err);
     return new Response(JSON.stringify({ error: String(err) }), {

@@ -45,39 +45,101 @@ function detectCategory(title: string, content: string): string {
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-function getAIConfig(): { url: string; headers: Record<string, string>; model: string } | null {
+interface AIProvider { url: string; headers: Record<string, string>; model: string; name: string }
+
+/**
+ * Returns ALL available AI providers in priority order.
+ * Lovable AI first, then Gemini as fallback.
+ */
+function getAllAIProviders(): AIProvider[] {
+  const providers: AIProvider[] = [];
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
   if (lovableKey) {
-    return {
+    providers.push({
+      name: "Lovable",
       url: "https://ai.gateway.lovable.dev/v1/chat/completions",
       headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
       model: "google/gemini-2.5-flash-lite",
-    };
+    });
   }
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (geminiKey) {
-    return {
+    providers.push({
+      name: "Gemini",
       url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
       model: "gemini-2.5-flash-lite",
-    };
+    });
   }
-  return null;
+  return providers;
+}
+
+/**
+ * Call AI with automatic provider fallback.
+ * Tries each provider in order; falls back on 402, 429, or errors.
+ */
+async function callAIWithFallback(
+  providers: AIProvider[],
+  messages: Array<{ role: string; content: string }>,
+  maxTokens: number
+): Promise<{ content: string; provider: string } | null> {
+  for (const provider of providers) {
+    const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0; // Only retry on Gemini (rate limits)
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const response = await fetch(provider.url, {
+          method: "POST",
+          headers: provider.headers,
+          body: JSON.stringify({
+            model: provider.model,
+            messages,
+            max_tokens: maxTokens,
+          }),
+        });
+
+        if (response.status === 402) {
+          console.warn(`${provider.name} returned 402 (payment required), trying next provider...`);
+          await response.text();
+          break; // Try next provider
+        }
+
+        if (response.status === 429) {
+          const backoff = Math.pow(2, attempt + 1) * 5000;
+          console.warn(`${provider.name} rate limited (attempt ${attempt + 1}), waiting ${backoff / 1000}s`);
+          await response.text();
+          if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
+          break; // Try next provider
+        }
+
+        if (!response.ok) {
+          console.error(`${provider.name} error: ${response.status}`);
+          await response.text();
+          break; // Try next provider
+        }
+
+        const data = await response.json();
+        return {
+          content: data.choices[0].message.content.trim(),
+          provider: provider.name,
+        };
+      } catch (err) {
+        console.error(`${provider.name} fetch error:`, err);
+        break; // Try next provider
+      }
+    }
+  }
+  return null; // All providers failed
 }
 
 interface ArticleInput { idx: number; title: string; content: string }
 interface AIResult { idx: number; summary: string; urgency_score: number }
 
-/**
- * Batch summarize: send up to 10 articles in ONE AI call.
- * Returns results keyed by idx.
- */
 async function batchSummarize(articles: ArticleInput[]): Promise<Map<number, AIResult>> {
   const results = new Map<number, AIResult>();
   if (articles.length === 0) return results;
 
-  const ai = getAIConfig();
-  if (!ai) return results;
+  const providers = getAllAIProviders();
+  if (providers.length === 0) return results;
 
   const input = articles.map(a =>
     `[${a.idx}] JUDUL: ${a.title}\nKONTEN: ${a.content.slice(0, 800)}`
@@ -95,54 +157,28 @@ Format output HARUS berupa JSON array TANPA teks lain:
 Berita:
 ${input}`;
 
-  const MAX_RETRIES = 2;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      const response = await fetch(ai.url, {
-        method: "POST",
-        headers: ai.headers,
-        body: JSON.stringify({
-          model: ai.model,
-          messages: [{ role: "user", content: prompt }],
-          max_tokens: 300 * articles.length,
-        }),
+  const aiResult = await callAIWithFallback(
+    providers,
+    [{ role: "user", content: prompt }],
+    300 * articles.length
+  );
+
+  if (!aiResult) return results;
+
+  console.log(`Batch summarize succeeded via ${aiResult.provider}`);
+  const clean = aiResult.content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+
+  try {
+    const parsed: Array<{ idx: number; score: number; summary: string }> = JSON.parse(clean);
+    for (const item of parsed) {
+      results.set(item.idx, {
+        idx: item.idx,
+        summary: item.summary,
+        urgency_score: Math.min(10, Math.max(1, item.score || 5)),
       });
-
-      if (response.status === 429) {
-        const backoff = Math.pow(2, attempt + 1) * 5000;
-        console.warn(`AI rate limited (batch, attempt ${attempt + 1}), waiting ${backoff / 1000}s`);
-        await response.text();
-        if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
-        return results;
-      }
-
-      if (!response.ok) {
-        console.error(`AI batch error: ${response.status}`);
-        await response.text();
-        return results;
-      }
-
-      const data = await response.json();
-      const raw = data.choices[0].message.content.trim();
-      const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-
-      try {
-        const parsed: Array<{ idx: number; score: number; summary: string }> = JSON.parse(clean);
-        for (const item of parsed) {
-          results.set(item.idx, {
-            idx: item.idx,
-            summary: item.summary,
-            urgency_score: Math.min(10, Math.max(1, item.score || 5)),
-          });
-        }
-      } catch {
-        console.error("Failed to parse batch AI response");
-      }
-      return results;
-    } catch (err) {
-      console.error("AI batch error:", err);
-      return results;
     }
+  } catch {
+    console.error("Failed to parse batch AI response");
   }
   return results;
 }
@@ -228,14 +264,13 @@ serve(async (req) => {
 
     const existingUrls = new Set(existingNews?.map(n => n.original_url) || []);
 
-    // Phase 1: Collect all new articles from all feeds
     const newArticles: Array<{ title: string; link: string; description: string; pubDate: string; source: string; category: string }> = [];
 
     for (const feed of RSS_FEEDS) {
       const items = await fetchAndParseRSS(feed.url, feed.source);
       for (const item of items) {
         if (existingUrls.has(item.link)) continue;
-        existingUrls.add(item.link); // prevent duplicates within this run
+        existingUrls.add(item.link);
         const category = detectCategory(item.title, item.description);
         newArticles.push({ ...item, source: feed.source, category });
       }
@@ -247,7 +282,6 @@ serve(async (req) => {
       });
     }
 
-    // Phase 2: Batch AI summarization — 1 AI call per batch of 10
     const BATCH_SIZE = 10;
     let inserted = 0;
 
@@ -280,7 +314,6 @@ serve(async (req) => {
         if (!error) inserted++;
       }
 
-      // Delay between batches to respect rate limits
       if (batchStart + BATCH_SIZE < newArticles.length) {
         await delay(8000);
       }
