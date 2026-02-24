@@ -141,9 +141,19 @@ JUDUL: [judul di sini]
           continue;
         }
 
-        const titleMatch = aiText.match(/JUDUL:\s*(.+)/);
-        const newTitle = titleMatch ? titleMatch[1].trim() : archive.title;
-        const newSummary = aiText.replace(/JUDUL:.*\n?/, "").trim();
+        // Strip AI preamble (e.g. "Baik, sebagai Editor Senior..." or "Tentu, ini draf...")
+        let cleanText = aiText;
+        // Remove everything before "JUDUL:" if there's preamble
+        const judulIdx = cleanText.indexOf("JUDUL:");
+        if (judulIdx > 0) {
+          cleanText = cleanText.substring(judulIdx);
+        }
+        // Remove markdown artifacts
+        cleanText = cleanText.replace(/---\n?/g, "").replace(/\*\*/g, "").trim();
+
+        const titleMatch = cleanText.match(/JUDUL:\s*(.+)/);
+        const newTitle = titleMatch ? titleMatch[1].trim().replace(/\*+$/g, "") : archive.title;
+        const newSummary = cleanText.replace(/JUDUL:.*\n?/, "").trim();
 
         if (newSummary.length < 100) {
           results.push({ id: archive.id, date: archive.summary_date, type: archive.type, status: "ai_output_too_short" });
