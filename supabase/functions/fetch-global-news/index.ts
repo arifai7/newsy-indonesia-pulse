@@ -69,9 +69,7 @@ function parseRSS(xml: string): { title: string; url: string; description: strin
 }
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const AI_DELAY_MS = 3000;
 
-// Fallback terjemahan gratis tanpa AI (MyMemory API)
 async function simpleTranslate(text: string): Promise<string> {
   try {
     const res = await fetch(
@@ -108,68 +106,85 @@ function getAIConfig(): { url: string; headers: Record<string, string>; model: s
   return null;
 }
 
-async function translateWithAI(title: string, description: string): Promise<{ titleId: string; summary: string } | null> {
+interface GlobalArticle { title: string; url: string; description: string; pubDate: string; source: string; category: string }
+
+/**
+ * Batch translate + summarize ALL global articles in 1 AI call.
+ */
+async function batchTranslateGlobal(
+  articles: GlobalArticle[]
+): Promise<Map<number, { titleId: string; summary: string }>> {
+  const results = new Map<number, { titleId: string; summary: string }>();
+  if (articles.length === 0) return results;
+
   const ai = getAIConfig();
-  if (!ai) return null;
+  if (!ai) return results;
 
-  const prompt = `Kamu adalah analis ekonomi global berbahasa Indonesia. Proses berita ekonomi internasional berikut:
+  const input = articles.map((a, i) =>
+    `[${i}] TITLE: ${a.title}\nDESC: ${a.description.slice(0, 400)}`
+  ).join("\n---\n");
 
-JUDUL: ${title}
-DESKRIPSI: ${description || "(tidak ada)"}
+  const prompt = `Kamu adalah analis ekonomi global berbahasa Indonesia. Proses ${articles.length} berita ekonomi internasional berikut secara BATCH.
 
-Tugas kamu:
-1. Terjemahkan JUDUL ke Bahasa Indonesia yang natural dan profesional. Pertahankan nama perusahaan, mata uang (USD, EUR, dll), angka, dan istilah keuangan dalam bentuk aslinya.
-2. Buat 3 poin ringkasan dalam Bahasa Indonesia profesional. Fokus pada: angka/data konkret, pergerakan pasar, kebijakan ekonomi, atau dampak global.
+Untuk SETIAP berita:
+1. Terjemahkan judul ke Bahasa Indonesia (pertahankan nama perusahaan, mata uang, angka, istilah keuangan).
+2. Buat 3 poin ringkasan dalam Bahasa Indonesia profesional. Fokus pada angka/data, pergerakan pasar, kebijakan ekonomi.
 
-Format output HARUS PERSIS seperti ini (tanpa teks lain):
-JUDUL_ID: [judul dalam bahasa indonesia]
-• [Poin pertama]
-• [Poin kedua]
-• [Poin ketiga]`;
+Format output HARUS berupa JSON array TANPA teks lain:
+[{"idx":0,"title":"judul indo","summary":"• Poin 1\\n• Poin 2\\n• Poin 3"},...]
 
-  const MAX_RETRIES = 3;
+Berita:
+${input}`;
+
+  const MAX_RETRIES = 2;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const aiRes = await fetch(ai.url, {
+      const response = await fetch(ai.url, {
         method: "POST",
         headers: ai.headers,
         body: JSON.stringify({
           model: ai.model,
           messages: [{ role: "user", content: prompt }],
-          max_tokens: 450,
+          max_tokens: 300 * articles.length,
         }),
       });
 
-      if (aiRes.status === 429) {
-        const backoff = Math.pow(2, attempt + 1) * 3000;
-        console.warn(`AI rate limited (attempt ${attempt + 1}/${MAX_RETRIES + 1}) for: ${title}, waiting ${backoff / 1000}s`);
-        await aiRes.text();
+      if (response.status === 429) {
+        const backoff = Math.pow(2, attempt + 1) * 5000;
+        console.warn(`AI rate limited (global batch, attempt ${attempt + 1}), waiting ${backoff / 1000}s`);
+        await response.text();
         if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
-        return null;
+        return results;
       }
 
-      if (!aiRes.ok) {
-        console.error(`AI failed (${aiRes.status}) for: ${title}`);
-        await aiRes.text();
-        return null;
+      if (!response.ok) {
+        console.error(`AI global batch error: ${response.status}`);
+        await response.text();
+        return results;
       }
 
-      const aiData = await aiRes.json();
-      const aiText = aiData.choices[0].message.content.trim();
+      const data = await response.json();
+      const raw = data.choices[0].message.content.trim();
+      const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
 
-    const titleIdMatch = aiText.match(/JUDUL_ID:\s*(.+)/);
-    const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");
-
-      return {
-        titleId: titleIdMatch ? titleIdMatch[1].trim() : title,
-        summary: bulletLines || description.slice(0, 300),
-      };
+      try {
+        const parsed: Array<{ idx: number; title: string; summary: string }> = JSON.parse(clean);
+        for (const item of parsed) {
+          results.set(item.idx, {
+            titleId: item.title,
+            summary: item.summary,
+          });
+        }
+      } catch {
+        console.error("Failed to parse global batch AI response");
+      }
+      return results;
     } catch (err) {
-      console.error(`AI error for: ${title}`, err);
-      return null;
+      console.error("AI global batch error:", err);
+      return results;
     }
   }
-  return null;
+  return results;
 }
 
 serve(async (req) => {
@@ -189,7 +204,9 @@ serve(async (req) => {
       .gte("created_at", since);
 
     const existingUrls = new Set((existingNews || []).map(n => n.original_url));
-    let totalInserted = 0;
+
+    // Phase 1: Collect all new articles
+    const newArticles: GlobalArticle[] = [];
 
     for (const rssSource of RSS_SOURCES) {
       try {
@@ -197,64 +214,68 @@ serve(async (req) => {
           headers: { "User-Agent": "Mozilla/5.0 (compatible; NewsBot/1.0)" },
           signal: AbortSignal.timeout(8000),
         });
-
-        if (!rssRes.ok) {
-          console.error(`Failed to fetch ${rssSource.source}: ${rssRes.status}`);
-          continue;
-        }
+        if (!rssRes.ok) continue;
 
         const xml = await rssRes.text();
         const items = parseRSS(xml);
-        const newItems = items.filter(item => !existingUrls.has(item.url));
-        if (newItems.length === 0) continue;
 
-        for (const item of newItems) {
-          try {
-            const category = detectGlobalCategory(item.title, item.description);
-
-            // Delay antar request AI untuk menghindari rate limit (429)
-            await delay(AI_DELAY_MS);
-            const aiResult = await translateWithAI(item.title, item.description);
-
-            let titleId = aiResult?.titleId || null;
-            let summary = aiResult?.summary || null;
-
-            // Fallback: terjemahkan judul & deskripsi tanpa AI
-            if (!titleId) {
-              titleId = await simpleTranslate(item.title);
-            }
-            if (!summary) {
-              summary = await simpleTranslate(item.description.slice(0, 300));
-            }
-
-            const pubDate = new Date(item.pubDate);
-            const publishedAt = isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString();
-
-            const { error: insertError } = await supabase.from("news").upsert({
-              title: titleId,
-              summary,
-              original_url: item.url,
-              source: rssSource.source,
-              category,
-              published_at: publishedAt,
-              is_digest: false,
-              is_crypto: false,
-              is_global: true,
-              raw_content: item.description,
-            } as Record<string, unknown>, { onConflict: "original_url", ignoreDuplicates: true });
-
-            if (insertError) {
-              console.error("Insert error:", insertError);
-            } else if (!existingUrls.has(item.url)) {
-              existingUrls.add(item.url);
-              totalInserted++;
-            }
-          } catch (itemErr) {
-            console.error(`Error processing item: ${item.title}`, itemErr);
-          }
+        for (const item of items) {
+          if (existingUrls.has(item.url)) continue;
+          existingUrls.add(item.url);
+          const category = detectGlobalCategory(item.title, item.description);
+          newArticles.push({ ...item, source: rssSource.source, category });
         }
       } catch (sourceErr) {
         console.error(`Error fetching ${rssSource.source}:`, sourceErr);
+      }
+    }
+
+    if (newArticles.length === 0) {
+      return new Response(JSON.stringify({ success: true, inserted: 0 }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Phase 2: Batch AI — 1 call for up to 15 articles
+    const BATCH_SIZE = 15;
+    let totalInserted = 0;
+
+    for (let batchStart = 0; batchStart < newArticles.length; batchStart += BATCH_SIZE) {
+      const batch = newArticles.slice(batchStart, batchStart + BATCH_SIZE);
+      const aiResults = await batchTranslateGlobal(batch);
+
+      for (let i = 0; i < batch.length; i++) {
+        const article = batch[i];
+        const aiResult = aiResults.get(i);
+
+        let titleId = aiResult?.titleId || null;
+        let summary = aiResult?.summary || null;
+
+        // Fallback: translate without AI
+        if (!titleId) titleId = await simpleTranslate(article.title);
+        if (!summary) summary = await simpleTranslate(article.description.slice(0, 300));
+
+        const pubDate = new Date(article.pubDate);
+        const publishedAt = isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString();
+
+        const { error: insertError } = await supabase.from("news").upsert({
+          title: titleId,
+          summary,
+          original_url: article.url,
+          source: article.source,
+          category: article.category,
+          published_at: publishedAt,
+          is_digest: false,
+          is_crypto: false,
+          is_global: true,
+          raw_content: article.description,
+        } as Record<string, unknown>, { onConflict: "original_url", ignoreDuplicates: true });
+
+        if (!insertError) totalInserted++;
+      }
+
+      if (batchStart + BATCH_SIZE < newArticles.length) {
+        await delay(8000);
       }
     }
 

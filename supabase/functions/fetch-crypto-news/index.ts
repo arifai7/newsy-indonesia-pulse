@@ -37,13 +37,11 @@ function parseRSS(xml: string): { title: string; url: string; description: strin
       });
     }
   }
-  return items.slice(0, 10);
+  return items.slice(0, 8);
 }
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const AI_DELAY_MS = 3000;
 
-// Fallback terjemahan gratis tanpa AI (MyMemory API)
 async function simpleTranslate(text: string): Promise<string> {
   try {
     const res = await fetch(
@@ -80,75 +78,89 @@ function getAIConfig(): { url: string; headers: Record<string, string>; model: s
   return null;
 }
 
-async function translateWithAI(title: string, description: string): Promise<{ titleId: string; category: string; summary: string } | null> {
+interface CryptoArticle { title: string; url: string; description: string; pubDate: string; source: string }
+
+/**
+ * Batch translate + summarize ALL crypto articles in 1 AI call.
+ * Returns map keyed by index.
+ */
+async function batchTranslateCrypto(
+  articles: CryptoArticle[]
+): Promise<Map<number, { titleId: string; category: string; summary: string }>> {
+  const results = new Map<number, { titleId: string; category: string; summary: string }>();
+  if (articles.length === 0) return results;
+
   const ai = getAIConfig();
-  if (!ai) return null;
+  if (!ai) return results;
 
-  const prompt = `Kamu adalah analis kripto berbahasa Indonesia. Proses berita kripto berikut:
+  const input = articles.map((a, i) =>
+    `[${i}] TITLE: ${a.title}\nDESC: ${a.description.slice(0, 400)}`
+  ).join("\n---\n");
 
-JUDUL: ${title}
-DESKRIPSI: ${description || "(tidak ada)"}
+  const prompt = `Kamu adalah analis kripto berbahasa Indonesia. Proses ${articles.length} berita kripto berikut secara BATCH.
 
-Tugas kamu:
-1. Terjemahkan JUDUL ke Bahasa Indonesia yang natural dan profesional. Pertahankan nama koin, angka, dan istilah teknis kripto (BTC, ETH, DeFi, NFT, dll) dalam bentuk aslinya.
-2. Tentukan SATU kategori yang paling tepat dari pilihan berikut: Bitcoin, Ethereum, Altcoin, DeFi, NFT, Regulasi Kripto, Pasar, Mining.
-3. Buat 3 poin ringkasan dalam Bahasa Indonesia profesional.
+Untuk SETIAP berita:
+1. Terjemahkan judul ke Bahasa Indonesia (pertahankan BTC, ETH, DeFi, NFT, nama koin).
+2. Tentukan 1 kategori: Bitcoin, Ethereum, Altcoin, DeFi, NFT, Regulasi Kripto, Pasar, Mining.
+3. Buat 3 poin ringkasan dalam Bahasa Indonesia.
 
-Format output HARUS PERSIS seperti ini (tanpa teks lain):
-JUDUL_ID: [judul dalam bahasa indonesia]
-KATEGORI: [satu kata kategori dari pilihan di atas]
-• [Poin pertama]
-• [Poin kedua]
-• [Poin ketiga]`;
+Format output HARUS berupa JSON array TANPA teks lain:
+[{"idx":0,"title":"judul indo","cat":"Bitcoin","summary":"• Poin 1\\n• Poin 2\\n• Poin 3"},...]
 
-  const MAX_RETRIES = 3;
+Berita:
+${input}`;
+
+  const MAX_RETRIES = 2;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const aiRes = await fetch(ai.url, {
+      const response = await fetch(ai.url, {
         method: "POST",
         headers: ai.headers,
         body: JSON.stringify({
           model: ai.model,
           messages: [{ role: "user", content: prompt }],
-          max_tokens: 500,
+          max_tokens: 350 * articles.length,
         }),
       });
 
-      if (aiRes.status === 429) {
-        const backoff = Math.pow(2, attempt + 1) * 3000; // 6s, 12s, 24s
-        console.warn(`AI rate limited (attempt ${attempt + 1}/${MAX_RETRIES + 1}) for: ${title}, waiting ${backoff / 1000}s`);
-        await aiRes.text(); // consume body
+      if (response.status === 429) {
+        const backoff = Math.pow(2, attempt + 1) * 5000;
+        console.warn(`AI rate limited (crypto batch, attempt ${attempt + 1}), waiting ${backoff / 1000}s`);
+        await response.text();
         if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
-        return null;
+        return results;
       }
 
-      if (!aiRes.ok) {
-        console.error(`AI failed (${aiRes.status}) for: ${title}`);
-        await aiRes.text();
-        return null;
+      if (!response.ok) {
+        console.error(`AI crypto batch error: ${response.status}`);
+        await response.text();
+        return results;
       }
 
-      const aiData = await aiRes.json();
-      const aiText = aiData.choices[0].message.content.trim();
+      const data = await response.json();
+      const raw = data.choices[0].message.content.trim();
+      const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
 
-    const titleIdMatch = aiText.match(/JUDUL_ID:\s*(.+)/);
-    const categoryMatch = aiText.match(/KATEGORI:\s*(.+)/);
-    const validCategories = ["Bitcoin", "Ethereum", "Altcoin", "DeFi", "NFT", "Regulasi Kripto", "Pasar", "Mining"];
-    const rawCategory = categoryMatch ? categoryMatch[1].trim() : "Pasar";
-
-    const bulletLines = aiText.split("\n").filter((l: string) => l.trim().startsWith("•")).join("\n");
-
-      return {
-        titleId: titleIdMatch ? titleIdMatch[1].trim() : title,
-        category: validCategories.includes(rawCategory) ? rawCategory : "Pasar",
-        summary: bulletLines || description.slice(0, 300),
-      };
+      try {
+        const validCats = ["Bitcoin", "Ethereum", "Altcoin", "DeFi", "NFT", "Regulasi Kripto", "Pasar", "Mining"];
+        const parsed: Array<{ idx: number; title: string; cat: string; summary: string }> = JSON.parse(clean);
+        for (const item of parsed) {
+          results.set(item.idx, {
+            titleId: item.title,
+            category: validCats.includes(item.cat) ? item.cat : "Pasar",
+            summary: item.summary,
+          });
+        }
+      } catch {
+        console.error("Failed to parse crypto batch AI response");
+      }
+      return results;
     } catch (err) {
-      console.error(`AI error for: ${title}`, err);
-      return null;
+      console.error("AI crypto batch error:", err);
+      return results;
     }
   }
-  return null;
+  return results;
 }
 
 serve(async (req) => {
@@ -168,7 +180,9 @@ serve(async (req) => {
       .gte("created_at", since);
 
     const existingUrls = new Set((existingNews || []).map(n => n.original_url));
-    let totalInserted = 0;
+
+    // Phase 1: Collect all new articles
+    const newArticles: CryptoArticle[] = [];
 
     for (const rssSource of RSS_SOURCES) {
       try {
@@ -176,62 +190,67 @@ serve(async (req) => {
           headers: { "User-Agent": "Mozilla/5.0 (compatible; NewsBot/1.0)" },
           signal: AbortSignal.timeout(8000),
         });
-
-        if (!rssRes.ok) {
-          console.error(`Failed to fetch ${rssSource.source}: ${rssRes.status}`);
-          continue;
-        }
+        if (!rssRes.ok) continue;
 
         const xml = await rssRes.text();
         const items = parseRSS(xml);
-        const newItems = items.filter(item => !existingUrls.has(item.url));
-        if (newItems.length === 0) continue;
 
-        for (const item of newItems) {
-          try {
-            // Delay antar request AI untuk menghindari rate limit (429)
-            await delay(AI_DELAY_MS);
-            const aiResult = await translateWithAI(item.title, item.description);
-
-            let titleId = aiResult?.titleId || null;
-            const category = aiResult?.category || "Pasar";
-            let descId = aiResult?.summary || null;
-
-            // Fallback: terjemahkan judul & deskripsi tanpa AI
-            if (!titleId) {
-              titleId = await simpleTranslate(item.title);
-            }
-            if (!descId) {
-              descId = await simpleTranslate(item.description.slice(0, 300));
-            }
-
-            const pubDate = new Date(item.pubDate);
-            const publishedAt = isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString();
-
-            const { error: insertError } = await supabase.from("news").upsert({
-              title: titleId,
-              summary: descId,
-              original_url: item.url,
-              source: rssSource.source,
-              category,
-              published_at: publishedAt,
-              is_digest: false,
-              is_crypto: true,
-              raw_content: item.description,
-            }, { onConflict: "original_url", ignoreDuplicates: true });
-
-            if (insertError) {
-              console.error("Insert error:", insertError);
-            } else if (!existingUrls.has(item.url)) {
-              existingUrls.add(item.url);
-              totalInserted++;
-            }
-          } catch (itemErr) {
-            console.error(`Error processing item: ${item.title}`, itemErr);
-          }
+        for (const item of items) {
+          if (existingUrls.has(item.url)) continue;
+          existingUrls.add(item.url);
+          newArticles.push({ ...item, source: rssSource.source });
         }
       } catch (sourceErr) {
         console.error(`Error fetching ${rssSource.source}:`, sourceErr);
+      }
+    }
+
+    if (newArticles.length === 0) {
+      return new Response(JSON.stringify({ success: true, inserted: 0 }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Phase 2: Batch AI — 1 call for up to 15 articles
+    const BATCH_SIZE = 15;
+    let totalInserted = 0;
+
+    for (let batchStart = 0; batchStart < newArticles.length; batchStart += BATCH_SIZE) {
+      const batch = newArticles.slice(batchStart, batchStart + BATCH_SIZE);
+      const aiResults = await batchTranslateCrypto(batch);
+
+      for (let i = 0; i < batch.length; i++) {
+        const article = batch[i];
+        const aiResult = aiResults.get(i);
+
+        let titleId = aiResult?.titleId || null;
+        const category = aiResult?.category || "Pasar";
+        let summary = aiResult?.summary || null;
+
+        // Fallback: translate without AI
+        if (!titleId) titleId = await simpleTranslate(article.title);
+        if (!summary) summary = await simpleTranslate(article.description.slice(0, 300));
+
+        const pubDate = new Date(article.pubDate);
+        const publishedAt = isNaN(pubDate.getTime()) ? new Date().toISOString() : pubDate.toISOString();
+
+        const { error: insertError } = await supabase.from("news").upsert({
+          title: titleId,
+          summary,
+          original_url: article.url,
+          source: article.source,
+          category,
+          published_at: publishedAt,
+          is_digest: false,
+          is_crypto: true,
+          raw_content: article.description,
+        }, { onConflict: "original_url", ignoreDuplicates: true });
+
+        if (!insertError) totalInserted++;
+      }
+
+      if (batchStart + BATCH_SIZE < newArticles.length) {
+        await delay(8000);
       }
     }
 
