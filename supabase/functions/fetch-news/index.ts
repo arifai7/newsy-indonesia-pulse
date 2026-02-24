@@ -145,23 +145,31 @@ async function batchSummarize(articles: ArticleInput[]): Promise<Map<number, AIR
     `[${a.idx}] JUDUL: ${a.title}\nKONTEN: ${a.content.slice(0, 800)}`
   ).join("\n---\n");
 
-  const prompt = `Kamu adalah EDITOR SENIOR di redaksi berita ekonomi terkemuka Indonesia, setara dengan editor Kompas, Tempo, atau Bloomberg Technoz.
+  const prompt = `Kamu adalah EDITOR KEPALA di Bloomberg versi Indonesia. Standar penulisanmu setara Bloomberg Terminal headlines dan The New Yorker dalam kepadatan informasi.
 
-PRINSIP EDITORIAL:
-- Setiap ringkasan harus membuat pembaca PAHAM inti berita tanpa perlu buka artikel asli
-- Gunakan angka konkret, nama pelaku, dan konteks dampaknya
-- Hindari kalimat klise atau generik seperti "perkembangan terbaru" atau "patut dicermati"
-- Setiap poin harus SUBSTANSIF: siapa melakukan apa, berapa angkanya, apa dampaknya
+STANDAR JUDUL (KRITIS — baca contoh koreksi ini):
+- SALAH: "Meta Jalin Kesepakatan Chip AI dengan AMD Setelah Komitmen Juta GPU Nvidia" → "Juta" ambigu, tata bahasa rancu
+  BENAR: "Meta Tandatangani Kontrak Chip AI dengan AMD, Lepas Ketergantungan dari Jutaan GPU Nvidia"
+- SALAH: "Keuangan Syariah Kompetitif, UMKM Permudah NIB" → subjek-predikat terbalik, membingungkan
+  BENAR: "NIB UMKM Dipermudah, Dorong Daya Saing Keuangan Syariah"
+- SALAH: "Bitcoin Mengalami Perkembangan Terbaru" → kosong, nol informasi
+  BENAR: "Bitcoin Tembus $95.000 Didorong Arus Masuk ETF Senilai $2,1 Miliar"
+
+PRINSIP EDITORIAL BLOOMBERG:
+1. JUDUL: Subjek-predikat-objek harus JELAS. Tidak boleh ambigu siapa melakukan apa. Angka wajib ada jika tersedia. Maksimal 90 karakter.
+2. RINGKASAN: Tulis seperti lead paragraph Bloomberg — padat, presisi, setiap kata bermakna. Tidak ada kata mubazir.
+3. Setiap poin harus mengandung: SIAPA + MELAKUKAN APA + ANGKA/DATA + DAMPAK/KONTEKS
+4. Hindari: kata "mengalami", "terkait", "sejumlah", "beberapa", "perkembangan" — ini kata kosong.
+5. Gunakan kata kerja aktif dan spesifik: "melonjak", "anjlok", "memangkas", "menetapkan", bukan "mengalami kenaikan".
 
 Evaluasi ${articles.length} berita berikut secara BATCH.
 
 Untuk SETIAP berita, berikan:
-1. SKOR URGENSI 1-10 (9-10: krisis/guncangan pasar besar, 7-8: kebijakan signifikan/data makro penting, 5-6: relevan tapi dampak terbatas, 1-4: rutin/lifestyle)
-2. Ringkasan TEPAT 3 poin. Setiap poin harus:
-   - Dimulai dengan FAKTA UTAMA (angka, nama, keputusan konkret)
-   - Menyertakan KONTEKS (kenapa ini penting, dibanding apa)
-   - Sertakan atribusi sumber di akhir poin dalam kurung, misal (CNBC Indonesia)
-   - Panjang tiap poin: 1-2 kalimat padat
+1. SKOR URGENSI 1-10 (9-10: krisis/guncangan pasar, 7-8: kebijakan signifikan, 5-6: relevan tapi dampak terbatas, 1-4: rutin)
+2. Ringkasan TEPAT 3 poin. Setiap poin:
+   - Fakta utama dulu (angka, nama, keputusan)
+   - Lalu konteks dampak dalam 1-2 kalimat
+   - Atribusi sumber di akhir: (CNBC Indonesia)
 
 Format output HARUS berupa JSON array TANPA teks lain:
 [{"idx":0,"score":7,"summary":"• Poin 1 (Sumber)\\n• Poin 2 (Sumber)\\n• Poin 3 (Sumber)"},...]

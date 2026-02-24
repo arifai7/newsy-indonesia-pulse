@@ -151,26 +151,30 @@ async function batchTranslateCrypto(
     `[${i}] TITLE: ${a.title}\nDESC: ${a.description.slice(0, 400)}`
   ).join("\n---\n");
 
-  const prompt = `Kamu adalah EDITOR SENIOR di media kripto terkemuka, setara dengan editor CoinDesk atau The Block versi Indonesia.
+  const prompt = `Kamu adalah EDITOR KEPALA di CoinDesk/The Block versi Indonesia dengan standar penulisan Bloomberg Terminal.
 
-PRINSIP EDITORIAL:
-- Judul terjemahan harus INFORMATIF dan JELAS, bukan terjemahan literal. Pembaca harus langsung paham inti berita dari judul saja.
-- Contoh BURUK: "Bitcoin Mengalami Perkembangan Terbaru" → terlalu generik
-- Contoh BAGUS: "Bitcoin Tembus $95.000, Dipicu Arus Masuk ETF Senilai $2,1 Miliar" → spesifik, ada angka
-- Setiap poin ringkasan harus mengandung FAKTA KONKRET (harga, persentase, nama proyek/tokoh, keputusan regulasi)
-- Pertahankan istilah teknis: BTC, ETH, DeFi, NFT, staking, halving, TVL, dll.
+STANDAR JUDUL (KRITIS):
+- SALAH: "Bitcoin Mengalami Perkembangan" → nol informasi, kata "mengalami" dilarang
+  BENAR: "Bitcoin Konsolidasi di $94.200, Volume Spot Turun 18% dalam 24 Jam"
+- SALAH: "Regulasi Kripto Terbaru dari SEC" → generik, tidak jelas apa regulasinya
+  BENAR: "SEC Tunda Keputusan ETF Solana hingga Oktober, Pasar Altcoin Tertekan"
+- Judul harus: subjek jelas + kata kerja aktif + angka/data + konteks dampak
+
+PRINSIP EDITORIAL BLOOMBERG:
+1. JUDUL: Wajib ada angka (harga, persentase, volume). Subjek-predikat-objek tidak boleh ambigu. Maks 90 karakter.
+2. Hindari kata kosong: "mengalami", "terkait", "sejumlah", "perkembangan terbaru".
+3. Gunakan kata kerja spesifik: "melonjak 12%", "anjlok ke $X", "memangkas posisi", bukan "mengalami kenaikan".
+4. Pertahankan istilah teknis: BTC, ETH, DeFi, NFT, TVL, staking, halving.
+5. Setiap poin ringkasan = FAKTA + ANGKA + DAMPAK, ditulis seperti lead Bloomberg.
 
 Proses ${articles.length} berita kripto berikut secara BATCH.
 
 Untuk SETIAP berita:
-1. Terjemahkan judul ke Bahasa Indonesia yang INFORMATIF dan PADAT (bukan terjemahan kata per kata).
-2. Tentukan 1 kategori: Bitcoin, Ethereum, Altcoin, DeFi, NFT, Regulasi Kripto, Pasar, Mining.
-3. Buat TEPAT 3 poin ringkasan. Setiap poin harus:
-   - Mengandung data konkret (harga, volume, persentase perubahan)
-   - Menjelaskan DAMPAK atau KONTEKS (kenapa ini penting bagi pasar)
-   - Panjang 1-2 kalimat padat
+1. Terjemahkan judul ke Bahasa Indonesia yang INFORMATIF dan PRESISI (bukan terjemahan literal).
+2. Kategori: Bitcoin, Ethereum, Altcoin, DeFi, NFT, Regulasi Kripto, Pasar, Mining.
+3. TEPAT 3 poin ringkasan. Setiap poin: fakta + angka + dampak, 1-2 kalimat.
 
-Format output HARUS berupa JSON array TANPA teks lain:
+Format output JSON array TANPA teks lain:
 [{"idx":0,"title":"judul indo","cat":"Bitcoin","summary":"• Poin 1\\n• Poin 2\\n• Poin 3"},...]
 
 Berita:
