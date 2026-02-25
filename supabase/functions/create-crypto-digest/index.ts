@@ -133,13 +133,13 @@ POIN-POIN: satu poin per berita. ATURAN KETAT:
 - Sebutkan fakta konkret (harga, persentase, nama proyek) secukupnya.
 - DILARANG pakai format bold (**), italic, atau markdown apapun.
 - DILARANG menulis kalimat pengantar seperti "Tentu", "Berikut", "Ini draf", dll.
-- DILARANG menyertakan nama sumber dalam kurung seperti "(CoinDesk)" — sumber sudah ditampilkan terpisah di UI.
+- Sertakan nama sumber dalam kurung di akhir poin, setelah titik. Contoh: (CoinDesk)
 - Langsung mulai dari "JUDUL:" tanpa basa-basi.
 
 Contoh format yang benar:
 JUDUL: BTC Rally ke $96K di Tengah Lonjakan Volume ETF
-• Transaksi repo tokenisasi perdana berpotensi membebaskan aset $300 triliun untuk utilitas blockchain.
-• Cipher Digital beralih dari mining BTC ke HPC, saham anjlok 10% karena EPS meleset estimasi.`;
+• Transaksi repo tokenisasi perdana berpotensi membebaskan aset $300 triliun untuk utilitas blockchain. (CoinDesk)
+• Cipher Digital beralih dari mining BTC ke HPC, saham anjlok 10% karena EPS meleset estimasi. (CoinDesk)`;
 
     let digestTitle = `Kilasan ${articles.length} Berita Kripto`;
     let digestSummary = articles.map(a => `• ${a.title} (${a.source})`).join("\n");
