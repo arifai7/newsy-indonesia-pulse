@@ -21,7 +21,7 @@ const RSS_SOURCES = [
 
 const GLOBAL_CATEGORY_KEYWORDS: Record<string, string[]> = {
   "Ekonomi AS": ["federal reserve", "fed rate", "us economy", "us gdp", "us inflation", "treasury yield", "american economy", "united states economy", "wall street", "s&p 500", "nasdaq", "dow jones", "us jobs", "nonfarm payroll"],
-  "Cina": ["china", "chinese economy", "beijing", "xi jinping", "yuan", "pboc", "hong kong", "shenzhen", "shanghai composite"],
+  "China": ["china", "chinese economy", "beijing", "xi jinping", "yuan", "pboc", "hong kong", "shenzhen", "shanghai composite"],
   "Eropa": ["european central bank", "ecb", "euro zone", "eurozone", "germany gdp", "france economy", "uk economy", "bank of england", "boe", "brexit"],
   "Ekonomi Global": ["imf", "world bank", "trade war", "tariff", "geopolitical", "g7", "g20", "global trade", "global growth", "world economy"],
   "Energi": ["oil price", "crude oil", "opec", "petroleum", "brent crude", "wti crude", "natural gas price", "energy market"],

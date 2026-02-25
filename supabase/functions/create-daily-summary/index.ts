@@ -111,6 +111,7 @@ serve(async (req) => {
     });
 
     const results: Record<string, unknown>[] = [];
+    const idsToDelete: string[] = []; // Collect all IDs, delete only after all summaries succeed
 
     // =========================================================
     // 1. RINGKASAN DOMESTIK HARIAN
@@ -205,9 +206,7 @@ JUDUL: [judul]
         if (insertError) throw insertError;
 
         const allIds = domesticArticles?.map(a => a.id) || [];
-        if (allIds.length > 0) {
-          await supabase.from("news").delete().in("id", allIds);
-        }
+        idsToDelete.push(...allIds);
 
         results.push({ type: "economy", articles_archived: flashArticles.length, digests_archived: digestArticles.length });
       } else {
@@ -302,9 +301,7 @@ JUDUL: [judul]
         if (globInsertError) throw globInsertError;
 
         const globalIds = globalArticles?.map(a => a.id) || [];
-        if (globalIds.length > 0) {
-          await supabase.from("news").delete().in("id", globalIds);
-        }
+        idsToDelete.push(...globalIds);
 
         results.push({ type: "global", articles_archived: globalFlash.length });
       } else {
@@ -388,9 +385,7 @@ JUDUL: [judul]
         if (cryptoInsertError) throw cryptoInsertError;
 
         const cryptoIds = cryptoArticles.map(a => a.id);
-        if (cryptoIds.length > 0) {
-          await supabase.from("news").delete().in("id", cryptoIds);
-        }
+        idsToDelete.push(...cryptoIds);
 
         results.push({ type: "crypto", articles_archived: cryptoArticles.length });
       } else {
@@ -401,7 +396,19 @@ JUDUL: [judul]
     }
 
     // =========================================================
-    // 4. CLEANUP AMAN
+    // 4. HAPUS ARTIKEL SETELAH SEMUA RINGKASAN SELESAI
+    // =========================================================
+    if (idsToDelete.length > 0) {
+      // Delete in batches of 100 to avoid query size limits
+      for (let i = 0; i < idsToDelete.length; i += 100) {
+        const batch = idsToDelete.slice(i, i + 100);
+        await supabase.from("news").delete().in("id", batch);
+      }
+      results.push({ type: "bulk_delete", deleted: idsToDelete.length });
+    }
+
+    // =========================================================
+    // 5. CLEANUP AMAN — hapus artikel lama yang sudah punya arsip
     // =========================================================
     const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 

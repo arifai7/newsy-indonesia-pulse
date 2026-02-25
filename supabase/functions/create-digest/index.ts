@@ -154,12 +154,12 @@ Buat 1 poin per berita (maks 5 poin). ATURAN KETAT:
 - Sebutkan fakta konkret (angka, pelaku, dampak) secukupnya.
 - DILARANG pakai format bold (**), italic, atau markdown apapun.
 - DILARANG menulis kalimat pengantar, penutup, atau komentar.
-- Sertakan nama sumber dalam kurung di akhir poin, setelah titik.
+- DILARANG menyertakan nama sumber dalam kurung seperti "(CNBC Indonesia)" — sumber sudah ditampilkan terpisah di UI.
 - Langsung mulai dari bullet point pertama.
 
 Contoh format yang benar:
-• Industri otomotif domestik khawatir impor pikap India ancam eksistensi produsen lokal. (CNBC Indonesia)
-• Agrinas klaim impor pikap India hemat anggaran Rp 46,5 triliun dibanding produksi lokal. (Katadata)`;
+• Industri otomotif domestik khawatir impor pikap India ancam eksistensi produsen lokal.
+• Agrinas klaim impor pikap India hemat anggaran Rp 46,5 triliun dibanding produksi lokal.`;
 
       const aiResult = await callAI(domPrompt);
       if (aiResult) {
@@ -186,12 +186,12 @@ Buat 1 poin per berita (maks 5 poin). ATURAN KETAT:
 - Sebutkan fakta konkret (angka, indeks, keputusan bank sentral) secukupnya.
 - DILARANG pakai format bold (**), italic, atau markdown apapun.
 - DILARANG menulis kalimat pengantar, penutup, analisis tambahan, atau poin "dampak ke Indonesia".
-- Sertakan nama sumber dalam kurung di akhir poin, setelah titik.
+- DILARANG menyertakan nama sumber dalam kurung seperti "(Bloomberg)" — sumber sudah ditampilkan terpisah di UI.
 - Langsung mulai dari bullet point pertama.
 
 Contoh format yang benar:
-• Stripe meroket ke valuasi $159 miliar, didorong volume transaksi mendekati $2 triliun. (Bloomberg)
-• Bank Sentral Hongaria pangkas suku bunga 0,75% menjadi 5,5%, pertama dalam 1,5 tahun. (Bloomberg)`;
+• Stripe meroket ke valuasi $159 miliar, didorong volume transaksi mendekati $2 triliun.
+• Bank Sentral Hongaria pangkas suku bunga 0,75% menjadi 5,5%, pertama dalam 1,5 tahun.`;
 
       const aiResult = await callAI(globPrompt);
       if (aiResult) {
