@@ -169,7 +169,7 @@ Untuk SETIAP berita, berikan:
 2. Ringkasan TEPAT 3 poin. Setiap poin:
    - Fakta utama dulu (angka, nama, keputusan)
    - Lalu konteks dampak dalam 1-2 kalimat
-   - Atribusi sumber di akhir: (CNBC Indonesia)
+   - DILARANG menyertakan nama sumber dalam kurung — sumber sudah ditampilkan terpisah di UI
 
 Format output HARUS berupa JSON array TANPA teks lain:
 [{"idx":0,"score":7,"summary":"• Poin 1 (Sumber)\\n• Poin 2 (Sumber)\\n• Poin 3 (Sumber)"},...]
