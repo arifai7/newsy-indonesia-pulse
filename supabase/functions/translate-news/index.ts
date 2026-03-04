@@ -27,6 +27,24 @@ function getAllAIProviders(): AIProvider[] {
       model: "gemini-2.5-flash-lite",
     });
   }
+  const deepseekKey = Deno.env.get("DEEPSEEK_API_KEY");
+  if (deepseekKey) {
+    providers.push({
+      name: "DeepSeek",
+      url: "https://api.deepseek.com/chat/completions",
+      headers: { Authorization: `Bearer ${deepseekKey}`, "Content-Type": "application/json" },
+      model: "deepseek-chat",
+    });
+  }
+  const byteplusKey = Deno.env.get("BYTEPLUS_API_KEY");
+  if (byteplusKey) {
+    providers.push({
+      name: "BytePlus",
+      url: "https://ark.ap-southeast.bytepluses.com/api/v3/chat/completions",
+      headers: { Authorization: `Bearer ${byteplusKey}`, "Content-Type": "application/json" },
+      model: "deepseek-v3-241226",
+    });
+  }
   return providers;
 }
 
