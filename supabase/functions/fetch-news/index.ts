@@ -102,7 +102,7 @@ async function callAIWithFallback(
   maxTokens: number
 ): Promise<{ content: string; provider: string } | null> {
   for (const provider of providers) {
-    const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0; // Only retry on Gemini (rate limits)
+    const MAX_RETRIES = provider.name === "Gemini" ? 1 : 0; // Only 1 retry to avoid timeout before DeepSeek/BytePlus
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
         const response = await fetch(provider.url, {
