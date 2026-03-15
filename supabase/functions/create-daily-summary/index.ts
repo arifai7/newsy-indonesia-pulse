@@ -54,7 +54,7 @@ function getAllAIProviders(): AIProvider[] {
 async function callAI(prompt: string, maxTokens = 1000): Promise<string | null> {
   const providers = getAllAIProviders();
   for (const provider of providers) {
-    const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0;
+    const MAX_RETRIES = provider.name === "Gemini" ? 1 : 0;
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
         const res = await fetch(provider.url, {
@@ -71,7 +71,7 @@ async function callAI(prompt: string, maxTokens = 1000): Promise<string | null> 
           await res.text(); break;
         }
         if (res.status === 429) {
-          const backoff = Math.pow(2, attempt + 1) * 5000;
+          const backoff = Math.pow(2, attempt + 1) * 2000;
           console.warn(`${provider.name} rate limited, waiting ${backoff / 1000}s`);
           await res.text();
           if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
