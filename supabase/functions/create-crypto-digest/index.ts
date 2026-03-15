@@ -64,7 +64,7 @@ function cleanAIOutput(text: string): string {
 async function callAIWithFallback(prompt: string, maxTokens: number): Promise<string | null> {
   const providers = getAllAIProviders();
   for (const provider of providers) {
-    const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0;
+    const MAX_RETRIES = provider.name === "Gemini" ? 1 : 0;
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
         const res = await fetch(provider.url, {

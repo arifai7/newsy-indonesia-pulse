@@ -108,7 +108,7 @@ async function callAIWithFallback(
   maxTokens: number
 ): Promise<{ content: string; provider: string } | null> {
   for (const provider of providers) {
-    const MAX_RETRIES = provider.name === "Gemini" ? 2 : 0;
+    const MAX_RETRIES = provider.name === "Gemini" ? 1 : 0;
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
         const response = await fetch(provider.url, {
