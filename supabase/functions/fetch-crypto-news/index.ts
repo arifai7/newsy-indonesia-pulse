@@ -128,7 +128,7 @@ async function callAIWithFallback(
         }
 
         if (response.status === 429) {
-          const backoff = Math.pow(2, attempt + 1) * 5000;
+          const backoff = Math.pow(2, attempt + 1) * 2000;
           console.warn(`${provider.name} rate limited (attempt ${attempt + 1}), waiting ${backoff / 1000}s`);
           await response.text();
           if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
