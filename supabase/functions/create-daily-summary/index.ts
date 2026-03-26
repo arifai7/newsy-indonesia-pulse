@@ -66,34 +66,25 @@ async function callAI(prompt: string, maxTokens = 1000): Promise<string | null> 
             max_tokens: maxTokens,
           }),
         });
-        if (res.status === 402) {
-          console.warn(`${provider.name} returned 402, trying next...`);
-          await res.text(); break;
-        }
+        if (res.status === 402) { console.warn(`${provider.name} 402, next...`); await res.text(); break; }
         if (res.status === 429) {
           const backoff = Math.pow(2, attempt + 1) * 2000;
-          console.warn(`${provider.name} rate limited, waiting ${backoff / 1000}s`);
           await res.text();
           if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
           break;
         }
-        if (!res.ok) {
-          console.error(`${provider.name} error: ${res.status}`);
-          await res.text(); break;
-        }
+        if (!res.ok) { console.error(`${provider.name} error: ${res.status}`); await res.text(); break; }
         const data = await res.json();
         console.log(`Daily summary AI succeeded via ${provider.name}`);
         return data.choices[0].message.content.trim();
       } catch (err) {
-        console.error(`${provider.name} error:`, err);
-        break;
+        console.error(`${provider.name} error:`, err); break;
       }
     }
   }
   return null;
 }
 
-/** Strip AI preamble text before JUDUL: marker */
 function cleanAIOutput(raw: string): { title: string | null; body: string } {
   let text = raw;
   const judulIdx = text.indexOf("JUDUL:");
@@ -114,8 +105,6 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    
-
     const targetDate = new Date();
     targetDate.setUTCHours(targetDate.getUTCHours() - 7);
     targetDate.setDate(targetDate.getDate() - 1);
@@ -129,113 +118,10 @@ serve(async (req) => {
     });
 
     const results: Record<string, unknown>[] = [];
-    const idsToDelete: string[] = []; // Collect all IDs, delete only after all summaries succeed
+    const idsToDelete: string[] = [];
 
     // =========================================================
-    // 1. RINGKASAN DOMESTIK HARIAN
-    // =========================================================
-    const { data: existingDomestic } = await supabase
-      .from("daily_summaries")
-      .select("id")
-      .eq("summary_date", dateStr)
-      .eq("type", "economy")
-      .single();
-
-    if (!existingDomestic) {
-      const { data: domesticArticles, error: domErr } = await supabase
-        .from("news")
-        .select("*")
-        .gte("published_at", dayStart)
-        .lte("published_at", dayEnd)
-        .eq("is_crypto", false)
-        .eq("is_global", false)
-        .order("published_at", { ascending: true });
-
-      if (domErr) throw domErr;
-
-      const flashArticles = domesticArticles?.filter(a => !a.is_digest) || [];
-      const digestArticles = domesticArticles?.filter(a => a.is_digest) || [];
-
-      if (flashArticles.length > 0 || digestArticles.length > 0) {
-        const categoryCounts: Record<string, number> = {};
-        domesticArticles?.forEach(a => { categoryCounts[a.category] = (categoryCounts[a.category] || 0) + 1; });
-        const topCategories = Object.entries(categoryCounts)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 5)
-          .map(([cat]) => cat);
-
-        const digestContext = digestArticles.map((a, i) =>
-          `[RANGKUMAN ${i + 1}] ${a.title}\n${a.summary?.slice(0, 400) || ""}`
-        ).join("\n\n");
-
-        const flashContext = flashArticles.slice(0, 30).map((a, i) =>
-          `[BERITA ${i + 1}] ${a.source}: ${a.title}`
-        ).join("\n");
-
-        const domesticPrompt = `Kamu adalah EDITOR KEPALA Bloomberg versi Indonesia. Tulis ringkasan harian dengan standar Bloomberg Terminal — setiap kata bermakna, presisi, enak dibaca.
-
-STANDAR JUDUL (KRITIS):
-- SALAH: "Rekap Berita Domestik Hari Ini" → kosong, nol informasi
-- SALAH: "Keuangan Syariah Kompetitif, UMKM Permudah NIB" → subjek-predikat terbalik
-- BENAR: "IHSG Melemah 1,2%, Rupiah Stabil di Tengah Keputusan BI Tahan Suku Bunga"
-- Judul wajib menggambarkan 2-3 tema dominan dengan ANGKA. Maks 90 karakter.
-
-KATA DILARANG: "mengalami", "terkait", "sejumlah", "beberapa", "perkembangan", "langkah".
-KATA KERJA WAJIB SPESIFIK: "melonjak", "anjlok", "memangkas", "menetapkan", "menembus".
-
-Berikut SELURUH berita ekonomi domestik Indonesia pada ${tanggalFormatted}:
-
-RANGKUMAN HARIAN: ${digestContext || "(tidak ada)"}
-BERITA FLASH: ${flashContext || "(tidak ada)"}
-Total: ${flashArticles.length} flash, ${digestArticles.length} rangkuman. Kategori utama: ${topCategories.join(", ")}.
-
-TUGAS:
-1. JUDUL: Sebutkan 2-3 tema dominan + angka konkret. Subjek-predikat jelas.
-2. NARASI: 4-6 paragraf, tiap paragraf = 1 tema. Tulis seperti kolom editorial Bloomberg — padat, presisi, setiap kalimat berisi fakta dan konteks.
-
-Format PERSIS:
-JUDUL: [judul]
-[Paragraf 1]
-
-[Paragraf 2]
-
-[dst...]`;
-
-        const aiText = await callAI(domesticPrompt, 1200);
-        let dailyTitle = `Rekap Berita Domestik ${tanggalFormatted}`;
-        let dailySummary = flashArticles.map(a => `${a.title} (${a.source})`).join(". ");
-
-        if (aiText) {
-          const parsed = cleanAIOutput(aiText);
-          if (parsed.title) dailyTitle = parsed.title;
-          if (parsed.body) dailySummary = parsed.body;
-        }
-
-        const { error: insertError } = await supabase.from("daily_summaries").insert({
-          summary_date: dateStr,
-          title: dailyTitle,
-          summary: dailySummary,
-          article_count: flashArticles.length,
-          digest_count: digestArticles.length,
-          top_categories: topCategories,
-          type: "economy",
-        });
-
-        if (insertError) throw insertError;
-
-        const allIds = domesticArticles?.map(a => a.id) || [];
-        idsToDelete.push(...allIds);
-
-        results.push({ type: "economy", articles_archived: flashArticles.length, digests_archived: digestArticles.length });
-      } else {
-        results.push({ type: "economy", message: "No domestic articles found" });
-      }
-    } else {
-      results.push({ type: "economy", message: "Already exists" });
-    }
-
-    // =========================================================
-    // 2. RINGKASAN GLOBAL HARIAN
+    // 1. RINGKASAN GLOBAL HARIAN
     // =========================================================
     const { data: existingGlobal } = await supabase
       .from("daily_summaries")
@@ -251,7 +137,7 @@ JUDUL: [judul]
         .gte("published_at", dayStart)
         .lte("published_at", dayEnd)
         .eq("is_crypto", false)
-        .eq("is_global", true)
+        .eq("is_global" as never, true)
         .order("published_at", { ascending: true });
 
       if (globErr) throw globErr;
@@ -271,30 +157,7 @@ JUDUL: [judul]
           `[BERITA ${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 200) || ""}`
         ).join("\n\n");
 
-        const globalPrompt = `Kamu adalah EDITOR KEPALA Bloomberg/Reuters versi Indonesia. Standar penulisan: Bloomberg Terminal headlines + Financial Times editorial depth.
-
-STANDAR JUDUL (KRITIS):
-- SALAH: "Rekap Berita Global Hari Ini" → kosong
-- BENAR: "Wall Street Rally 2,1%, Fed Beri Sinyal Dovish, Emas Tembus $2.400/oz"
-- Judul wajib: 2-3 tema dominan + angka. Maks 90 karakter.
-
-KATA DILARANG: "mengalami", "terkait", "sejumlah", "perkembangan", "langkah".
-
-Berikut rekap berita ekonomi internasional pada ${tanggalFormatted}:
-
-${globalContext}
-
-Total: ${globalFlash.length} berita global.
-
-TUGAS:
-1. JUDUL: 2-3 tema dominan global + angka konkret.
-2. NARASI: 3-5 paragraf, tiap paragraf = 1 tema/kawasan. Sebutkan indeks, persentase, keputusan bank sentral, dampak ke emerging market termasuk Indonesia.
-
-Format PERSIS:
-JUDUL: [judul]
-[Paragraf 1]
-
-[dst...]`;
+        const globalPrompt = `Kamu adalah EDITOR KEPALA Bloomberg/Reuters versi Indonesia. Standar penulisan: Bloomberg Terminal headlines + Financial Times editorial depth.\n\nSTANDAR JUDUL (KRITIS):\n- SALAH: "Rekap Berita Global Hari Ini" → kosong\n- BENAR: "Wall Street Rally 2,1%, Fed Beri Sinyal Dovish, Emas Tembus $2.400/oz"\n- Judul wajib: 2-3 tema dominan global + angka. Maks 90 karakter.\n\nKATA DILARANG: "mengalami", "terkait", "sejumlah", "perkembangan", "langkah".\n\nBerikut rekap berita ekonomi internasional pada ${tanggalFormatted}:\n\n${globalContext}\n\nTotal: ${globalFlash.length} berita global.\n\nTUGAS:\n1. JUDUL: 2-3 tema dominan global + angka konkret.\n2. NARASI: 3-5 paragraf, tiap paragraf = 1 tema/kawasan.\n\nFormat PERSIS:\nJUDUL: [judul]\n[Paragraf 1]\n\n[dst...]`;
 
         const aiGlobText = await callAI(globalPrompt, 1000);
         let globalTitle = `Rekap Berita Global ${tanggalFormatted}`;
@@ -330,7 +193,7 @@ JUDUL: [judul]
     }
 
     // =========================================================
-    // 3. RINGKASAN KRIPTO HARIAN
+    // 2. RINGKASAN KRIPTO HARIAN
     // =========================================================
     const { data: existingCrypto } = await supabase
       .from("daily_summaries")
@@ -355,30 +218,7 @@ JUDUL: [judul]
           `[BERITA ${i + 1}] ${a.source}: ${a.title}\n${a.summary?.slice(0, 200) || ""}`
         ).join("\n\n");
 
-        const cryptoPrompt = `Kamu adalah EDITOR KEPALA CoinDesk/The Block versi Indonesia dengan standar Bloomberg Terminal.
-
-STANDAR JUDUL (KRITIS):
-- SALAH: "Rekap Kripto Hari Ini" → kosong
-- BENAR: "BTC Konsolidasi di $94K, Ethereum Upgrade Pectra Sukses, SEC Tunda ETF Solana"
-- Judul wajib: 2-3 tema kripto dominan + angka harga/persentase. Maks 90 karakter.
-
-KATA DILARANG: "mengalami", "terkait", "sejumlah", "perkembangan".
-
-Berikut rekap berita kripto pada ${tanggalFormatted}:
-
-${cryptoContext}
-
-Total: ${cryptoArticles.length} berita kripto.
-
-TUGAS:
-1. JUDUL: 2-3 tema kripto dominan + angka harga/volume.
-2. NARASI: 3-5 paragraf, tiap paragraf = 1 tema (harga, regulasi, DeFi, dll). Angka harga, volume, dampak konkret.
-
-Format PERSIS:
-JUDUL: [judul]
-[Paragraf 1]
-
-[dst...]`;
+        const cryptoPrompt = `Kamu adalah EDITOR KEPALA CoinDesk/The Block versi Indonesia dengan standar Bloomberg Terminal.\n\nSTANDAR JUDUL (KRITIS):\n- SALAH: "Rekap Kripto Hari Ini" → kosong\n- BENAR: "BTC Konsolidasi di $94K, Ethereum Upgrade Pectra Sukses, SEC Tunda ETF Solana"\n- Judul wajib: 2-3 tema kripto dominan + angka harga/persentase. Maks 90 karakter.\n\nKATA DILARANG: "mengalami", "terkait", "sejumlah", "perkembangan".\n\nBerikut rekap berita kripto pada ${tanggalFormatted}:\n\n${cryptoContext}\n\nTotal: ${cryptoArticles.length} berita kripto.\n\nTUGAS:\n1. JUDUL: 2-3 tema kripto dominan + angka harga/volume.\n2. NARASI: 3-5 paragraf, tiap paragraf = 1 tema (harga, regulasi, DeFi, dll).\n\nFormat PERSIS:\nJUDUL: [judul]\n[Paragraf 1]\n\n[dst...]`;
 
         const aiCryptoText = await callAI(cryptoPrompt, 1000);
         let cryptoTitle = `Rekap Kripto ${tanggalFormatted}`;
@@ -414,10 +254,9 @@ JUDUL: [judul]
     }
 
     // =========================================================
-    // 4. HAPUS ARTIKEL SETELAH SEMUA RINGKASAN SELESAI
+    // 3. HAPUS ARTIKEL SETELAH SEMUA RINGKASAN SELESAI
     // =========================================================
     if (idsToDelete.length > 0) {
-      // Delete in batches of 100 to avoid query size limits
       for (let i = 0; i < idsToDelete.length; i += 100) {
         const batch = idsToDelete.slice(i, i + 100);
         await supabase.from("news").delete().in("id", batch);
@@ -426,7 +265,7 @@ JUDUL: [judul]
     }
 
     // =========================================================
-    // 5. CLEANUP AMAN — hapus artikel lama yang sudah punya arsip
+    // 4. CLEANUP AMAN — hapus artikel lama yang sudah punya arsip
     // =========================================================
     const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 

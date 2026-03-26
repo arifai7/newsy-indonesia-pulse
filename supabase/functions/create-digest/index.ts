@@ -62,51 +62,33 @@ serve(async (req) => {
 
     const since = new Date(Date.now() - 6 * 60 * 1000).toISOString();
 
-    const { data: domesticArticles, error: domErr } = await supabase
-      .from("news")
-      .select("*")
-      .eq("is_digest", false)
-      .eq("is_crypto", false)
-      .eq("is_global", false)
-      .is("digested_at", null)
-      .gte("created_at", since)
-      .order("created_at", { ascending: true });
-
-    if (domErr) throw domErr;
-
     const { data: globalArticles, error: globErr } = await supabase
       .from("news")
       .select("*")
       .eq("is_digest", false)
       .eq("is_crypto", false)
-      .eq("is_global", true)
+      .eq("is_global" as never, true)
       .is("digested_at", null)
       .gte("created_at", since)
       .order("created_at", { ascending: true });
 
     if (globErr) throw globErr;
 
-    const hasDomestic = domesticArticles && domesticArticles.length >= 2;
-    const hasGlobal = globalArticles && globalArticles.length >= 2;
-
-    if (!hasDomestic && !hasGlobal) {
+    if (!globalArticles || globalArticles.length < 2) {
       return new Response(JSON.stringify({
         success: true,
-        message: "Not enough articles for digest",
-        domestic: domesticArticles?.length ?? 0,
+        message: "Not enough global articles for digest",
         global: globalArticles?.length ?? 0,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // Helper: try all AI providers with automatic fallback on 402/429/error
-    // Clean AI output: strip bold/italic markdown and preamble lines
     function cleanAIOutput(text: string): string {
       return text
-        .replace(/\*\*([^*]+)\*\*/g, "$1")  // remove **bold**
-        .replace(/\*([^*]+)\*/g, "$1")       // remove *italic*
-        .replace(/^[\s\S]*?(•)/m, "•")       // remove everything before first bullet
-        .replace(/^[•\s]*[-–—]\s*$/gm, "")   // remove standalone dashes
-        .replace(/\n{3,}/g, "\n\n")          // collapse multiple newlines
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/\*([^*]+)\*/g, "$1")
+        .replace(/^[\s\S]*?(•)/m, "•")
+        .replace(/^[•\s]*[-\u2013\u2014]\s*$/gm, "")
+        .replace(/\n{3,}/g, "\n\n")
         .trim();
     }
 
@@ -125,175 +107,73 @@ serve(async (req) => {
                 max_tokens: maxTokens,
               }),
             });
-            if (res.status === 402) {
-              console.warn(`${provider.name} returned 402, trying next provider...`);
-              await res.text();
-              break;
-            }
+            if (res.status === 402) { console.warn(`${provider.name} 402, next...`); await res.text(); break; }
             if (res.status === 429) {
               const backoff = Math.pow(2, attempt + 1) * 2000;
-              console.warn(`${provider.name} rate limited, waiting ${backoff / 1000}s`);
               await res.text();
               if (attempt < MAX_RETRIES) { await delay(backoff); continue; }
               break;
             }
-            if (!res.ok) {
-              console.error(`${provider.name} digest error: ${res.status}`);
-              await res.text();
-              break;
-            }
+            if (!res.ok) { console.error(`${provider.name} error: ${res.status}`); await res.text(); break; }
             const data = await res.json();
             console.log(`Digest AI succeeded via ${provider.name}`);
             return data.choices[0].message.content.trim();
           } catch (err) {
-            console.error(`${provider.name} digest fetch error:`, err);
-            break;
+            console.error(`${provider.name} fetch error:`, err); break;
           }
         }
       }
       return null;
     }
 
-    let domesticSummary = "";
-    let globalSummary = "";
-    let combinedTitle = "";
+    const globalContext = globalArticles.map((a, i) =>
+      `[${i + 1}] ${a.source}: ${a.title}\n${a.summary || a.raw_content?.slice(0, 300) || ""}`
+    ).join("\n\n");
 
-    if (hasDomestic) {
-      const domesticContext = domesticArticles!.map((a, i) =>
-        `[${i + 1}] ${a.source}: ${a.title}\n${a.summary || a.raw_content?.slice(0, 300) || ""}`
-      ).join("\n\n");
+    const globPrompt = `Kamu adalah EDITOR KEPALA Bloomberg/Reuters versi Indonesia. Standar penulisan: Bloomberg Terminal headlines + Financial Times editorial depth.\n\nBerikut ${globalArticles.length} berita ekonomi internasional terbaru:\n\n${globalContext}\n\nBuat 1 poin per berita (maks 5 poin). ATURAN KETAT:\n- Setiap poin MAKSIMAL 2 kalimat pendek. Ringkas tapi komprehensif.\n- Sebutkan fakta konkret (angka, indeks, keputusan bank sentral) secukupnya.\n- DILARANG pakai format bold (**), italic, atau markdown apapun.\n- DILARANG menulis kalimat pengantar, penutup, atau analisis tambahan.\n- Sertakan nama sumber dalam kurung di akhir poin, setelah titik. Contoh: (Bloomberg)\n- Langsung mulai dari bullet point pertama.`;
 
-      const domPrompt = `Kamu adalah EDITOR SENIOR redaksi ekonomi terkemuka Indonesia. Berikut ${domesticArticles!.length} berita ekonomi domestik terbaru:
+    const aiResult = await callAI(globPrompt);
+    const globalSummary = aiResult
+      ? cleanAIOutput(aiResult)
+      : globalArticles.map(a => `• ${a.title} (${a.source})`).join("\n");
 
-${domesticContext}
-
-Buat 1 poin per berita (maks 5 poin). ATURAN KETAT:
-- Setiap poin MAKSIMAL 2 kalimat pendek. Ringkas tapi komprehensif.
-- Sebutkan fakta konkret (angka, pelaku, dampak) secukupnya.
-- DILARANG pakai format bold (**), italic, atau markdown apapun.
-- DILARANG menulis kalimat pengantar, penutup, atau komentar.
-- Sertakan nama sumber dalam kurung di akhir poin, setelah titik. Contoh: (CNBC Indonesia)
-- Langsung mulai dari bullet point pertama.
-
-Contoh format yang benar:
-• Industri otomotif domestik khawatir impor pikap India ancam eksistensi produsen lokal. (CNBC Indonesia)
-• Agrinas klaim impor pikap India hemat anggaran Rp 46,5 triliun dibanding produksi lokal. (Katadata)`;
-
-      const aiResult = await callAI(domPrompt);
-      if (aiResult) {
-        domesticSummary = cleanAIOutput(aiResult);
-      } else {
-        // Fallback: gabungkan summary artikel mentah
-        domesticSummary = domesticArticles!.map(a =>
-          `• ${a.title} (${a.source})`
-        ).join("\n");
-      }
-    }
-
-    if (hasGlobal) {
-      const globalContext = globalArticles!.map((a, i) =>
-        `[${i + 1}] ${a.source}: ${a.title}\n${a.summary || a.raw_content?.slice(0, 300) || ""}`
-      ).join("\n\n");
-
-      const globPrompt = `Kamu adalah EDITOR SENIOR redaksi ekonomi global terkemuka. Berikut ${globalArticles!.length} berita ekonomi internasional terbaru:
-
-${globalContext}
-
-Buat 1 poin per berita (maks 5 poin). ATURAN KETAT:
-- Setiap poin MAKSIMAL 2 kalimat pendek. Ringkas tapi komprehensif.
-- Sebutkan fakta konkret (angka, indeks, keputusan bank sentral) secukupnya.
-- DILARANG pakai format bold (**), italic, atau markdown apapun.
-- DILARANG menulis kalimat pengantar, penutup, analisis tambahan, atau poin "dampak ke Indonesia".
-- Sertakan nama sumber dalam kurung di akhir poin, setelah titik. Contoh: (Bloomberg)
-- Langsung mulai dari bullet point pertama.
-
-Contoh format yang benar:
-• Stripe meroket ke valuasi $159 miliar, didorong volume transaksi mendekati $2 triliun. (Bloomberg)
-• Bank Sentral Hongaria pangkas suku bunga 0,75% menjadi 5,5%, pertama dalam 1,5 tahun. (Bloomberg)`;
-
-      const aiResult = await callAI(globPrompt);
-      if (aiResult) {
-        globalSummary = cleanAIOutput(aiResult);
-      } else {
-        globalSummary = globalArticles!.map(a =>
-          `• ${a.title} (${a.source})`
-        ).join("\n");
-      }
-    }
-
-    // Buat judul
-    const titleSources: string[] = [];
-    if (hasDomestic) titleSources.push("Domestik");
-    if (hasGlobal) titleSources.push("Global");
-
-    const titlePrompt = `Berikan satu judul ringkas dalam Bahasa Indonesia (maks 80 karakter) untuk kilasan berita ${titleSources.join(" & ")} berikut:
-${hasDomestic ? `\nDomestik:\n${domesticSummary.slice(0, 300)}` : ""}
-${hasGlobal ? `\nGlobal:\n${globalSummary.slice(0, 300)}` : ""}
-
-Hanya tulis judulnya saja, tanpa tanda kutip.`;
-
+    const titlePrompt = `Berikan satu judul ringkas dalam Bahasa Indonesia (maks 80 karakter) untuk kilasan berita Global berikut:\n\n${globalSummary.slice(0, 300)}\n\nHanya tulis judulnya saja, tanpa tanda kutip.`;
     const titleResult = await callAI(titlePrompt, 100);
-    combinedTitle = titleResult?.replace(/^["']|["']$/g, "") || `Kilasan ${titleSources.join(" & ")} Terkini`;
+    const combinedTitle = titleResult?.replace(/^["']|["']$/g, "") || "Kilasan Global Terkini";
 
-    const finalSections: string[] = [];
-    if (hasDomestic && domesticSummary) finalSections.push(`__DOMESTIK__\n${domesticSummary}`);
-    if (hasGlobal && globalSummary) finalSections.push(`__GLOBAL__\n${globalSummary}`);
-    const finalSummary = finalSections.join("\n\n");
-
-    if (!domesticSummary && !globalSummary) {
-      return new Response(JSON.stringify({ success: true, message: "No summary content" }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const allArticles = [...(domesticArticles || []), ...(globalArticles || [])];
-    const uniqueSources = [...new Set(allArticles.map(a => a.source))].join(", ");
-    const totalCount = allArticles.length;
-
-    const categoryCounts: Record<string, number> = {};
-    allArticles.forEach(a => { categoryCounts[a.category] = (categoryCounts[a.category] || 0) + 1; });
-    const dominantCategory = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "Makro";
-
-    const digestIsGlobal = !hasDomestic && hasGlobal;
+    const uniqueSources = [...new Set(globalArticles.map(a => a.source))].join(", ");
 
     const { error: insertError } = await supabase.from("news").insert({
       title: combinedTitle,
-      summary: finalSummary,
+      summary: globalSummary,
       original_url: `https://digest-${Date.now()}`,
       source: `Kilasan · ${uniqueSources}`,
-      category: dominantCategory,
+      category: "Global",
       published_at: new Date().toISOString(),
       is_digest: true,
       is_crypto: false,
-      is_global: digestIsGlobal,
-      source_count: totalCount,
-      raw_content: allArticles.map((a, i) => `[${i+1}] ${a.source}: ${a.title}`).join("\n"),
+      is_global: true,
+      source_count: globalArticles.length,
+      raw_content: globalArticles.map((a, i) => `[${i+1}] ${a.source}: ${a.title}`).join("\n"),
     } as Record<string, unknown>);
 
     if (insertError) throw insertError;
 
-    const allIds = allArticles.map(a => a.id);
-    if (allIds.length > 0) {
-      await supabase.from("news").update({ digested_at: new Date().toISOString() }).in("id", allIds);
-    }
+    await supabase.from("news").update({ digested_at: new Date().toISOString() }).in("id", globalArticles.map(a => a.id));
 
-    // Telegram (fire-and-forget)
-    const timeStr = new Date().toLocaleTimeString("id-ID", {
-      hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
-    });
+    const timeStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     fetch(`${supabaseUrl}/functions/v1/send-to-telegram`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${supabaseAnonKey}` },
-      body: JSON.stringify({ title: combinedTitle, summary: finalSummary, time: timeStr }),
+      body: JSON.stringify({ title: combinedTitle, summary: globalSummary, time: timeStr }),
     }).catch((err) => console.error("Failed to send to Telegram:", err));
 
     return new Response(JSON.stringify({
       success: true,
       digest_created: true,
-      domestic_articles: domesticArticles?.length ?? 0,
-      global_articles: globalArticles?.length ?? 0,
+      global_articles: globalArticles.length,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
   } catch (e) {
