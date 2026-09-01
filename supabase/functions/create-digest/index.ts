@@ -99,11 +99,12 @@ serve(async (req) => {
     }
 
     // Helper: try all AI providers with automatic fallback on 402/429/error
-    // Clean AI output: strip bold/italic markdown and preamble lines
+    // Clean AI output: strip bold/italic markdown and conversational preamble
     function cleanAIOutput(text: string): string {
       return text
         .replace(/\*\*([^*]+)\*\*/g, "$1")  // remove **bold**
         .replace(/\*([^*]+)\*/g, "$1")       // remove *italic*
+        .replace(/^[^•\n]*(?:Tentu(?:\s+saja)?|Baik|Oke|Ini\s+(?:adalah\s+)?(?:draf|ringkasan|kilasan)|Berikut(?:\s+ini)?\s+(?:adalah\s+)?(?:draf|ringkasan|kilasan)|Saya\s+(?:will|akan)|Sebagai\s+Editor|Dengan\s+standar|Disajikan\s+dengan|ini\s+\w+\s+Anda|disajikan dengan standar)[^\n]*\n?/gim, "")
         .replace(/^[\s\S]*?(•)/m, "•")       // remove everything before first bullet
         .replace(/^[•\s]*[-–—]\s*$/gm, "")   // remove standalone dashes
         .replace(/\n{3,}/g, "\n\n")          // collapse multiple newlines

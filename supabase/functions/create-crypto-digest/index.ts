@@ -51,12 +51,13 @@ function getAllAIProviders(): AIProvider[] {
   return providers;
 }
 
-// Clean AI output: strip bold/italic markdown and preamble
+// Clean AI output: strip bold/italic markdown and conversational preamble
 function cleanAIOutput(text: string): string {
   return text
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/\*([^*]+)\*/g, "$1")
     .replace(/^.*?(JUDUL:|•)/m, "$1")  // remove preamble before JUDUL: or first bullet
+    .replace(/^[^J•\n]*(?:Tentu(?:\s+saja)?|Baik|Oke|Ini\s+(?:adalah\s+)?(?:draf|ringkasan|kilasan)|Berikut(?:\s+ini)?\s+(?:adalah\s+)?(?:draf|ringkasan|kilasan)|Saya\s+(?:will|akan)|Sebagai\s+Editor|Dengan\s+standar|Disajikan\s+dengan|ini\s+\w+\s+Anda|disajikan dengan standar)[^\n]*\n?/gim, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
