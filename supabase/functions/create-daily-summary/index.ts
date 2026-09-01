@@ -180,6 +180,8 @@ serve(async (req) => {
 
         const domesticPrompt = `Kamu adalah EDITOR KEPALA Bloomberg versi Indonesia. Tulis ringkasan harian dengan standar Bloomberg Terminal — setiap kata bermakna, presisi, enak dibaca.
 
+DILARANG MUTLAK: Jangan tulis kalimat pengantar, sapaan, atau komentar seperti "Tentu", "Baik", "Berikut", "Ini draf", "disajikan dengan", "Sebagai Editor". Langsung mulai dari "JUDUL:".
+
 STANDAR JUDUL (KRITIS):
 - SALAH: "Rekap Berita Domestik Hari Ini" → kosong, nol informasi
 - SALAH: "Keuangan Syariah Kompetitif, UMKM Permudah NIB" → subjek-predikat terbalik
@@ -279,6 +281,8 @@ JUDUL: [judul]
 
         const globalPrompt = `Kamu adalah EDITOR KEPALA Bloomberg/Reuters versi Indonesia. Standar penulisan: Bloomberg Terminal headlines + Financial Times editorial depth.
 
+DILARANG MUTLAK: Jangan tulis kalimat pengantar, sapaan, atau komentar seperti "Tentu", "Baik", "Berikut", "Ini draf", "disajikan dengan", "Sebagai Editor". Langsung mulai dari "JUDUL:".
+
 STANDAR JUDUL (KRITIS):
 - SALAH: "Rekap Berita Global Hari Ini" → kosong
 - BENAR: "Wall Street Rally 2,1%, Fed Beri Sinyal Dovish, Emas Tembus $2.400/oz"
@@ -362,6 +366,8 @@ JUDUL: [judul]
         ).join("\n\n");
 
         const cryptoPrompt = `Kamu adalah EDITOR KEPALA CoinDesk/The Block versi Indonesia dengan standar Bloomberg Terminal.
+
+DILARANG MUTLAK: Jangan tulis kalimat pengantar, sapaan, atau komentar seperti "Tentu", "Baik", "Berikut", "Ini draf", "disajikan dengan", "Sebagai Editor". Langsung mulai dari "JUDUL:".
 
 STANDAR JUDUL (KRITIS):
 - SALAH: "Rekap Kripto Hari Ini" → kosong
