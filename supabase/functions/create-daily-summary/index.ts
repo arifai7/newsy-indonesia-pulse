@@ -93,12 +93,18 @@ async function callAI(prompt: string, maxTokens = 1000): Promise<string | null> 
   return null;
 }
 
-/** Strip AI preamble text before JUDUL: marker */
+/** Strip AI preamble text before JUDUL: marker and remove conversational filler */
 function cleanAIOutput(raw: string): { title: string | null; body: string } {
   let text = raw;
+  // Strip everything before JUDUL: marker
   const judulIdx = text.indexOf("JUDUL:");
   if (judulIdx > 0) text = text.substring(judulIdx);
-  text = text.replace(/---\n?/g, "").replace(/\*\*/g, "").trim();
+  // Remove markdown artifacts
+  text = text.replace(/---\n?/g, "").replace(/\*\*/g, "").replace(/\*([^*]+)\*/g, "$1").trim();
+  // Remove common AI conversational preamble lines anywhere in text
+  text = text.replace(/^(Tentu(?:\s+saja)?[,:]?\s*.*|Baik[,:]?\s*.*|Oke[,:]?\s*.*|Ini\s+(?:adalah\s+)?(?:draf|ringkasan|kilasan).*|Berikut(?:\s+ini)?\s+(?:adalah\s+)?(?:draf|ringkasan|kilasan).*|Saya\s+(?:akan|telah).*|Sebagai\s+Editor.*|Dengan\s+standar.*|Disajikan\s+dengan.*|Ini\s+\w+\s+Anda.*)\s*$/gim, "");
+  text = text.replace(/^[^J•\n]*disajikan dengan standar[^\n]*\n?/gim, "");
+  text = text.replace(/\n{3,}/g, "\n\n").trim();
   const titleMatch = text.match(/JUDUL:\s*(.+)/);
   const title = titleMatch ? titleMatch[1].trim().replace(/\*+$/g, "") : null;
   const body = text.replace(/JUDUL:.*\n?/, "").trim();
